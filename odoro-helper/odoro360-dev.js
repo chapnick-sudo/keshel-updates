@@ -34,6 +34,28 @@
       setA(ev, 'data-oh-phone', p.phone || p.additionalPhone || '');
     });
   }
+  // רענון היומן בלי לרענן את הדף: מבקשים מאודורו לטעון מחדש את נתוני היום (כמו שהוא עושה בעצמו אחרי שינוי)
+  let store = null;
+  function findStore() {
+    if (store) return store;
+    const root = document.getElementById('root');
+    const ck = root && Object.keys(root).find(k => k.startsWith('__reactContainer'));
+    const stack = ck ? [root[ck]] : [];
+    for (let n = 0; stack.length && n < 20000; n++) {
+      const f = stack.pop();
+      if (!f) continue;
+      const p = f.memoizedProps;
+      if (p && p.store && typeof p.store.dispatch === 'function') return (store = p.store);
+      if (f.child) stack.push(f.child);
+      if (f.sibling) stack.push(f.sibling);
+    }
+    return null;
+  }
+  document.addEventListener('oh360-refresh', () => {
+    try { const s = findStore(); if (s) { s.dispatch({ type: 'app/forceCalendarRender' }); return; } } catch (_) {}
+    location.reload();
+  });
+
   let t;
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(mark, 150); })
     .observe(document.documentElement, { childList: true, subtree: true });
@@ -94,6 +116,9 @@
     if (!res.ok) throw new Error('השרת החזיר ' + res.status);
     return true;
   }
+  // מבקש מאודורו לטעון מחדש את היומן (בלי רענון הדף). הגשר מבצע, ואם לא הצליח — מרענן את הדף.
+  const refreshCal = () => document.dispatchEvent(new CustomEvent('oh360-refresh'));
+  const renderPhoneSoon = () => setTimeout(() => { if (!phonePop.classList.contains('oh-hidden')) renderPhone(); }, 1200);
   const setStatus = (r, s) => api('/update-appointment-status', { AppointmentId: r.id, AppointmentStatus: s, CalendarId: r.cal });
   const resendWa = r => api('/update-appointment-confirmation-active', { CalendarId: r.cal, AppointmentId: r.id, IsConfirmationActive: true });
 
@@ -167,7 +192,7 @@
         b.addEventListener('click', async () => {
           if (r.st === String(s)) return;
           b.disabled = true;
-          try { await setStatus(r, s); location.reload(); } catch (e) { alert(e.message); b.disabled = false; }
+          try { await setStatus(r, s); refreshCal(); } catch (e) { alert(e.message); b.disabled = false; }
         });
         return b;
       };
@@ -199,8 +224,8 @@
       try { await resendWa(r); bumpW(r); ok++; log(out, label + ': יישלח שוב'); } catch (e) { log(out, label + ': ' + e.message, 'oh-bad'); if (/התחברות/.test(e.message)) break; }
       await sleep(300);
     }
-    log(out, `הסתיים: ${ok} מתוך ${ids.length}. אודורו שולח תוך כחצי דקה. הדף יתרענן.`, ok === ids.length ? 'oh-good' : 'oh-bad');
-    if (ok) setTimeout(() => location.reload(), 2500);
+    log(out, `הסתיים: ${ok} מתוך ${ids.length}. אודורו שולח תוך כחצי דקה.`, ok === ids.length ? 'oh-good' : 'oh-bad');
+    if (ok) { refreshCal(); setTimeout(refreshCal, 30000); }
   }
   const log = (box, msg, cls = '') => { box.append(el('div', { class: cls }, msg)); box.scrollTop = box.scrollHeight; };
 
@@ -275,7 +300,7 @@
       const late = !closed(r) && r.date === t.day && r.start + 15 <= t.min;
       const done = el('button', { class: 'oh-copyid', type: 'button', title: 'סמן V באודורו' }, r.st === '2' ? '✓ טופל' : 'סמן טופל');
       if (closed(r)) done.disabled = true;
-      done.addEventListener('click', async () => { done.disabled = true; try { await setStatus(r, 2); location.reload(); } catch (e) { alert(e.message); done.disabled = false; } });
+      done.addEventListener('click', async () => { done.disabled = true; try { await setStatus(r, 2); refreshCal(); renderPhoneSoon(); } catch (e) { alert(e.message); done.disabled = false; } });
       return el('div', { class: 'oh-phone-item' + (r.st === '2' ? ' oh-pi-done' : '') + (r.st === '3' ? ' oh-pi-na' : '') + (late ? ' oh-pi-late' : '') },
         el('div', { class: 'oh-pi-main' }, el('span', { class: 'oh-time' }, r.time), el('span', { class: 'oh-name' }, r.name),
           late ? el('span', { class: 'oh-pi-latetag' }, 'עבר') : '', r.st === '3' ? el('span', { class: 'oh-pi-natag' }, 'לא זמין') : ''),
