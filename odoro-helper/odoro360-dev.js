@@ -1,0 +1,294 @@
+(function(){if(document.getElementById("oh-style"))return;var s=document.createElement("style");s.id="oh-style";s.textContent=".oh-toggle {\n  position: fixed; top: 8px; left: 12px; z-index: 2147483000;\n  background: #1f6f43; color: #fff; border: 0; border-radius: 18px;\n  padding: 6px 14px; font: bold 13px Arial, sans-serif; cursor: pointer;\n  box-shadow: 0 2px 6px rgba(0,0,0,.25);\n}\n.oh-panel {\n  position: fixed; top: 44px; left: 12px; z-index: 2147483000;\n  width: 380px; max-height: 82vh; overflow-y: auto;\n  background: #fff; color: #222; direction: rtl; text-align: right;\n  font: 13px Arial, sans-serif; border-radius: 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.25); border: 1px solid #ccc;\n}\n.oh-hidden { display: none !important; }\n.oh-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #1f6f43; color: #fff; font-weight: bold; border-radius: 10px 10px 0 0; }\n.oh-x { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; line-height: 1; }\n.oh-tabs { display: flex; border-bottom: 1px solid #ddd; }\n.oh-tab { flex: 1; padding: 8px; border: 0; background: #f4f4f4; cursor: pointer; font: 13px Arial, sans-serif; }\n.oh-tab.oh-active { background: #fff; font-weight: bold; border-bottom: 2px solid #1f6f43; }\n.oh-body { padding: 10px 12px; }\n.oh-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }\n.oh-time-pick { display: inline-flex; align-items: center; gap: 2px; font-weight: bold; }\n.oh-tsel { width: auto !important; padding: 1px 2px; margin: 0; height: auto; font: 13px Arial, sans-serif; }\n.oh-chip { border: 1px solid #1f6f43; color: #1f6f43; background: #fff; border-radius: 12px; padding: 2px 10px; cursor: pointer; font-size: 12px; }\n.oh-chip:hover { background: #e9f5ee; }\n.oh-hint { color: #555; font-size: 12px; margin-bottom: 4px; }\n.oh-list { border: 1px solid #e3e3e3; border-radius: 6px; max-height: 260px; overflow-y: auto; padding: 4px 6px; margin: 6px 0; }\n.oh-item { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid #f1f1f1; cursor: pointer; margin: 0; font-size: 13px; }\n.oh-item input { margin: 0; }\n.oh-time { font-weight: bold; min-width: 40px; }\n.oh-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.oh-st { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #eee; white-space: nowrap; }\n.oh-st-sent { background: #d9f2df; color: #1d6b33; }\n.oh-st-confirmed { background: #d6e8fb; color: #1a4f8a; }\n.oh-st-pending { background: #eee; color: #555; }\n.oh-warn { font-size: 11px; color: #b00; }\n.oh-empty { color: #777; padding: 8px 0; }\n.oh-select { width: 100%; margin: 0; }\n.oh-text { width: 100%; box-sizing: border-box; font: 13px Arial, sans-serif; direction: rtl; }\n.oh-preview { font-size: 12px; color: #444; background: #fafafa; border-radius: 6px; padding: 4px 6px; margin: 4px 0; white-space: pre-wrap; }\n.oh-preview:empty { display: none; }\n.oh-primary { width: 100%; margin-top: 6px; padding: 8px; background: #1f6f43; color: #fff; border: 0; border-radius: 6px; font: bold 14px Arial, sans-serif; cursor: pointer; }\n.oh-primary:disabled { opacity: .5; cursor: default; }\n.oh-log { font-size: 12px; max-height: 160px; overflow-y: auto; margin-top: 6px; }\n.oh-log:empty { display: none; }\n.oh-good { color: #1d6b33; font-weight: bold; }\n.oh-bad { color: #b00; }\n/* תיבות סימון ביומן ופס פעולות */\ninput.oh-rowcb { margin: 0 0 0 6px !important; vertical-align: middle; cursor: pointer; width: 15px; height: 15px; }\n.oh-bar {\n  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 2147483000;\n  width: min(460px, calc(100vw - 32px)); direction: rtl; text-align: right;\n  background: #fff; border: 2px solid #1f6f43; border-radius: 12px; padding: 8px 10px;\n  box-shadow: 0 6px 24px rgba(0,0,0,.3); font: 13px Arial, sans-serif; color: #222;\n}\n.oh-bar-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }\n.oh-bar-count { font-weight: bold; margin-left: auto; }\n.oh-bar-btn { border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: bold 13px Arial, sans-serif; color: #fff; }\n.oh-bar-btn:disabled { opacity: .5; }\n.oh-bar-wa { background: #25a35a; }\n.oh-bar-sms { background: #2a6db0; }\n.oh-bar-clear { background: #eee; color: #333; font-weight: normal; }\n.oh-bar-smsbox { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }\n.oh-bar-smsbox.oh-hidden { display: none !important; }\n\n\n/* תגיות ספירת הודעות */\n.oh-badges { display: inline-flex; gap: 3px; margin: 0 4px; vertical-align: middle; white-space: nowrap; }\n.oh-b { display: inline-block; font: bold 10px/1.5 Arial, sans-serif; padding: 0 5px; border-radius: 8px; direction: ltr; }\n.oh-b-wa { background: #dcf5e3; color: #1d6b33; border: 1px solid #9fd8b0; }\n.oh-b-wa.oh-b-strong { background: #25a35a; color: #fff; border-color: #25a35a; }\n.oh-b-sms { background: #dce9f8; color: #1a4f8a; border: 1px solid #a7c4e6; }\n.oh-b-zero { opacity: .35; }\n.oh-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n\n.oh-copyid { font: bold 10px/1.4 Arial, sans-serif; padding: 0 5px; margin: 0 2px; border: 1px solid #bbb; border-radius: 6px; background: #f6f6f6; color: #444; cursor: pointer; vertical-align: middle; }\n.oh-copyid:hover { background: #e8e8e8; }\n.oh-copyid.oh-copied { background: #25a35a; color: #fff; border-color: #25a35a; }\n\n/* תורים טלפוניים */\ntr.oh-phone-row > td { background: #ffe2a8 !important; }\ntr.oh-phone-row > td:first-child { box-shadow: inset -6px 0 0 #f08c00; }\ntr.oh-phone-row.oh-phone-done > td { background: #e6f4ea !important; }\ntr.oh-phone-row.oh-phone-done > td:first-child { box-shadow: inset -6px 0 0 #25a35a; }\ntr.oh-phone-row.oh-phone-na > td { background: #e4e4e4 !important; color: #777; }\ntr.oh-phone-row.oh-phone-na > td:first-child { box-shadow: inset -6px 0 0 #8a8a8a; }\ntr.oh-phone-na .oh-phone-tag { background: #8a8a8a; }\n.oh-phone-item.oh-pi-na { background: #f0f0f0; border-color: #ccc; opacity: .75; }\n.oh-pi-natag { background: #8a8a8a; color: #fff; font-size: 11px; font-weight: bold; padding: 0 6px; border-radius: 8px; }\n.oh-phone-tag { display: inline-block; font: bold 11px/1.5 Arial, sans-serif; padding: 0 6px; margin: 0 3px; border-radius: 8px; background: #f08c00; color: #fff; white-space: nowrap; vertical-align: middle; }\ntr.oh-phone-done .oh-phone-tag { background: #25a35a; }\n.oh-phone-btn { position: fixed; top: 8px; left: 130px; z-index: 2147483000; border: 0; border-radius: 18px; padding: 6px 14px; font: bold 13px Arial, sans-serif; cursor: pointer; background: #888; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }\n.oh-phone-btn.oh-phone-btn-alert { background: #f08c00; animation: oh-pulse 2s infinite; }\n@keyframes oh-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(240,140,0,.6); } 50% { box-shadow: 0 0 0 8px rgba(240,140,0,0); } }\n.oh-phone-pop { position: fixed; top: 44px; left: 12px; z-index: 2147483001; width: 400px; max-height: 80vh; overflow-y: auto; background: #fff; color: #222; direction: rtl; text-align: right; font: 13px Arial, sans-serif; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.3); border: 2px solid #f08c00; }\n.oh-phone-pop .oh-header { background: #f08c00; }\n.oh-phone-list { display: flex; flex-direction: column; gap: 4px; }\n.oh-phone-item { border: 1px solid #f3d29a; background: #fff8eb; border-radius: 6px; padding: 5px 7px; }\n.oh-phone-item.oh-pi-done { background: #eef7f0; border-color: #bfe3c9; opacity: .7; }\n.oh-phone-item.oh-pi-done .oh-name { text-decoration: line-through; }\n.oh-phone-item.oh-pi-late { border-color: #d33; background: #fdecec; }\n.oh-pi-main { display: flex; gap: 6px; align-items: center; margin: 0; cursor: pointer; }\n.oh-pi-main input { margin: 0; }\n.oh-pi-latetag { background: #d33; color: #fff; font-size: 11px; font-weight: bold; padding: 0 6px; border-radius: 8px; }\n.oh-pi-actions { display: flex; gap: 6px; align-items: center; margin-top: 3px; padding-right: 20px; }\n.oh-pi-phone { font-weight: bold; color: #444; }\n\n/* שורת הכפתורים העליונה */\n.oh-dock { position: fixed; top: 8px; left: 12px; z-index: 2147483000; display: flex; gap: 8px; align-items: center; direction: ltr; }\n.oh-dock > button { position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; }\n.oh-teller-btn { border: 0; border-radius: 18px; padding: 6px 14px; font: bold 13px Arial, sans-serif; cursor: pointer; background: #2a6db0; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }\n.oh-teller-btn:hover, .oh-phone-btn:hover, .oh-toggle:hover { filter: brightness(1.1); }\n\n/* חלון שם ות\"ז בגדול */\n.oh-big { position: fixed; inset: 0; z-index: 2147483600; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; cursor: pointer; direction: rtl; }\n.oh-big-card { background: #fff; color: #111; border-radius: 20px; padding: 36px 48px; max-width: 92vw; text-align: center; box-shadow: 0 12px 48px rgba(0,0,0,.4); font-family: Arial, sans-serif; }\n.oh-big-label { font-size: 22px; color: #666; margin-top: 8px; }\n.oh-big-name { font-size: 72px; font-weight: bold; line-height: 1.15; margin-bottom: 28px; word-break: break-word; }\n.oh-big-id { font-size: 96px; font-weight: bold; letter-spacing: 4px; font-variant-numeric: tabular-nums; line-height: 1.1; }\n.oh-big-hint { font-size: 16px; color: #888; margin-top: 28px; }\n\n/* מסך טלפון */\n@media (max-width: 760px) {\n  .oh-toggle { top: auto; bottom: 14px; left: 14px; padding: 10px 16px; font-size: 15px; }\n  .oh-panel { top: 8px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 80px); font-size: 15px; }\n  .oh-tab { padding: 12px; font-size: 15px; }\n  .oh-chip { padding: 7px 12px; font-size: 14px; }\n  .oh-item { padding: 9px 0; font-size: 15px; }\n  .oh-item input { width: 20px; height: 20px; }\n  .oh-tsel, .oh-select, .oh-text { font-size: 16px !important; padding: 6px 4px !important; }\n  .oh-primary { padding: 12px; font-size: 16px; }\n  .oh-b { font-size: 12px; }\n  .oh-big-card { padding: 24px 20px; }\n  .oh-big-name { font-size: 40px; }\n  .oh-big-id { font-size: 52px; letter-spacing: 2px; }\n  .oh-dock { top: auto; bottom: 14px; left: 8px; right: 8px; flex-wrap: wrap; }\n  .oh-dock > button { padding: 10px 14px; font-size: 15px; }\n  .oh-phone-btn { top: auto; bottom: 14px; left: auto; right: 14px; padding: 10px 16px; font-size: 15px; }\n  .oh-phone-pop { top: 8px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 80px); font-size: 15px; }\n  .oh-phone-item { padding: 9px; }\n  .oh-copyid { font-size: 13px; padding: 3px 8px; }\n  input.oh-rowcb { width: 22px; height: 22px; margin-left: 8px !important; }\n  .oh-bar { bottom: 72px; width: calc(100vw - 16px); padding: 10px; font-size: 15px; }\n  .oh-bar-btn { padding: 10px 12px; font-size: 15px; }\n}\n\n/* Odoro Helper — עיצוב \"קלאסי משופר\" לאודורו 360. הצבעים מרוכזים כאן כדי שיהיה קל לשנות. */\n:root {\n  --oh-row: 30px;            /* גובה משבצת של 5 דקות */\n  --oh-line: #dde4ee;\n  --oh-wait-bg: #ffffff;  --oh-wait: #c9d3df;\n  --oh-arr-bg: #fff8e8;   --oh-arr: #f2b33d;\n  --oh-done-bg: #eef8f1;  --oh-done: #2e9e5b;\n  --oh-ns-bg: #fdeeee;    --oh-ns: #d2453c;\n  --oh-phone: #f08c00;    --oh-moked: #2a6db0;\n}\n\n/* תצוגה דחוסה */\n.rbc-timeslot-group { min-height: var(--oh-row) !important; }\n.rbc-day-slot .rbc-time-slot { border-top: 0 !important; }\n.rbc-event { min-height: 0 !important; border-radius: 0 !important; border: 0 !important; border-bottom: 1px solid var(--oh-line) !important; box-shadow: none !important; }\n.rbc-event .appointment-container { height: 100% !important; min-height: 0 !important; background: transparent !important; display: flex !important; align-items: flex-start !important; gap: 8px; padding: 3px 6px 0 !important; }\n.rbc-event .appointment-container * { background-color: transparent; }\n.rbc-event .appointment-name { min-height: 0 !important; align-items: center !important; }\n.rbc-event .appointment-name-container, .rbc-event .appointment-name-container > div { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 8px; min-height: 0 !important; }\n.rbc-event p { font-size: 13px !important; line-height: 1.25 !important; margin: 0 !important; }\n.rbc-event .appointment-phone * { padding-top: 0 !important; padding-bottom: 0 !important; min-height: 0 !important; height: auto !important; font-size: 12px !important; line-height: 20px !important; }\n.available-slot { background: repeating-linear-gradient(135deg, #f4f6f9 0 6px, #e9edf2 6px 12px) !important; }\n\n/* צבע לפי מצב התור */\n.rbc-event[data-oh-st=\"0\"] { background: var(--oh-wait-bg) !important; }\n.rbc-event[data-oh-st=\"1\"] { background: var(--oh-arr-bg) !important; }\n.rbc-event[data-oh-st=\"2\"] { background: var(--oh-done-bg) !important; }\n.rbc-event[data-oh-st=\"3\"] { background: var(--oh-ns-bg) !important; }\n.rbc-event[data-oh-st=\"3\"] .patient-name-container { text-decoration: line-through; color: #a04a45; }\n.rbc-event .appointment-color-bar { width: 4px !important; border-radius: 2px; }\n.rbc-event[data-oh-st=\"0\"] .appointment-color-bar { background: var(--oh-wait) !important; }\n.rbc-event[data-oh-st=\"1\"] .appointment-color-bar { background: var(--oh-arr) !important; }\n.rbc-event[data-oh-st=\"2\"] .appointment-color-bar { background: var(--oh-done) !important; }\n.rbc-event[data-oh-st=\"3\"] .appointment-color-bar { background: var(--oh-ns) !important; }\n/* תור טלפוני שעוד פתוח: מסגרת כתומה */\n.rbc-event[data-oh-type=\"1\"][data-oh-st=\"0\"], .rbc-event[data-oh-type=\"1\"][data-oh-st=\"1\"] { box-shadow: inset 0 0 0 2px var(--oh-phone) !important; }\n\n/* הכלים של התוסף בכל שורה */\n.oh360-tools { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; direction: rtl; font: 12px Arial, sans-serif; height: 22px; }\n.oh360-tools input.oh-rowcb { width: 15px; height: 15px; margin: 0 !important; }\n.oh360-stlabel { font-weight: bold; font-size: 11px; border-radius: 9px; padding: 1px 7px; min-width: 42px; text-align: center; }\n.oh360-sl0 { background: #e8eef6; color: #4b5b70; }\n.oh360-sl1 { background: var(--oh-arr); color: #3d2a00; }\n.oh360-sl2 { background: var(--oh-done); color: #fff; }\n.oh360-sl3 { background: var(--oh-ns); color: #fff; }\n.oh360-st { border: 1px solid #c9d3df; background: #fff !important; color: #4b5b70; border-radius: 6px; font: bold 11px/18px Arial, sans-serif; padding: 0 6px; cursor: pointer; }\n.oh360-st:hover { border-color: #2f6fc0; color: #2f6fc0; }\n.oh360-st.on { opacity: .35; cursor: default; }\n.oh360-st1:hover { background: var(--oh-arr-bg) !important; }\n.oh360-st2:hover { background: var(--oh-done-bg) !important; }\n.oh360-st3:hover { background: var(--oh-ns-bg) !important; }\n.oh360-tools .oh-copyid { background: #f6f6f6 !important; }\n.oh360-tools .oh-b-wa { background: #dcf5e3 !important; }\n.oh360-tools .oh-b-wa.oh-b-strong { background: #25a35a !important; }\n.oh360-tools .oh-phone-tag { background: var(--oh-phone) !important; }\n.oh360-tools .oh360-moked { background: var(--oh-moked) !important; }\n.oh360-dock { top: auto !important; bottom: 14px !important; left: 14px !important; }\ninput.oh360-h { width: 52px; padding: 2px 4px; font: 14px Arial, sans-serif; }\n.oh-panel, .oh-phone-pop { top: auto !important; bottom: 60px !important; }\n";document.head.appendChild(s);})();
+// Odoro Helper — גשר לאודורו 360 (רץ בתוך הדף עצמו).
+// קורא את נתוני התור מתוך רכיבי הדף, וכותב אותם כמאפייני data-oh-* על כל תור ביומן,
+// כדי שהחלק הראשי של התוסף יוכל לקרוא אותם. לא שולח דבר לשום מקום ולא משנה נתונים.
+(() => {
+  if (window.__oh360Bridge) return;
+  window.__oh360Bridge = true;
+
+  const fiberOf = el => { const k = Object.keys(el).find(k => k.startsWith('__reactFiber')); return k ? el[k] : null; };
+  const appOf = el => {
+    let f = fiberOf(el);
+    for (let i = 0; i < 8 && f; i++, f = f.return) if (f.memoizedProps && f.memoizedProps.appointment) return f.memoizedProps.appointment;
+    return null;
+  };
+  const setA = (el, k, v) => { v = v == null ? '' : String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
+
+  function mark() {
+    document.querySelectorAll('.appointment-container').forEach(c => {
+      const a = appOf(c);
+      if (!a) return;
+      const ev = c.closest('.rbc-event') || c;
+      const p = (a.patients && a.patients[0]) || {};
+      const dt = String(a.displayDateTime || a.dateTime || '');
+      setA(ev, 'data-oh-id', a.id);
+      setA(ev, 'data-oh-cal', a.calId);
+      setA(ev, 'data-oh-st', a.status);
+      setA(ev, 'data-oh-cf', a.confirmationStatus);
+      setA(ev, 'data-oh-type', a.appointmentTypeId);
+      setA(ev, 'data-oh-src', a.appointmentSource || '');
+      setA(ev, 'data-oh-date', dt.slice(0, 10).replace(/-/g, ''));
+      setA(ev, 'data-oh-time', dt.slice(11, 16));
+      setA(ev, 'data-oh-name', [p.firstName, p.lastName].filter(Boolean).join(' '));
+      setA(ev, 'data-oh-govid', p.govId || p.passportNumber || '');
+      setA(ev, 'data-oh-phone', p.phone || p.additionalPhone || '');
+    });
+  }
+  let t;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(mark, 150); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(mark, 2000);
+  mark();
+})();
+
+// Odoro Helper — אודורו 360
+// תצוגה דחוסה וצבעונית, וואטסאפ חוזר, שינוי סטטוס בלחיצה, תורים טלפוניים, ת"ז.
+// הנתונים מגיעים מ-bridge360.js (מאפייני data-oh-* על כל תור). פעולות נשלחות לשרת של אודורו
+// באותה הרשאה שהדף עצמו משתמש בה. שום מידע לא נשלח לשום מקום אחר.
+(() => {
+  if (window.__oh360) return;
+  window.__oh360 = true;
+
+  const API = 'https://360api.odoro.co.il/api/calendar';
+  const ST_HE = ['ממתין', 'הגיע', 'התקבל', 'לא הגיע'];
+  const CF = { SENT: '12', CONFIRMED: '13', NOSEND: '11' };
+  const pad = n => String(n).padStart(2, '0');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const toMin = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + m; };
+  const fmt = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const now = () => { const d = new Date(); return { min: d.getHours() * 60 + d.getMinutes(), day: d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) }; };
+
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+    kids.flat().forEach(k => k != null && k !== '' && e.append(k instanceof Node ? k : document.createTextNode(String(k))));
+    return e;
+  };
+  // שלא ייפתח חלון התור של אודורו בלחיצה על הכפתורים שלנו
+  const shield = e => ['pointerdown', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'].forEach(ev => e.addEventListener(ev, x => x.stopPropagation()));
+
+  // ---------- נתונים ----------
+  function rows() {
+    return [...document.querySelectorAll('.rbc-event[data-oh-id]')].map(e => ({
+      el: e, id: e.dataset.ohId, cal: e.dataset.ohCal, st: e.dataset.ohSt, cf: e.dataset.ohCf,
+      phoneAppt: e.dataset.ohType === '1', moked: e.dataset.ohSrc === 'MaccabiMoked',
+      date: e.dataset.ohDate, time: e.dataset.ohTime, start: toMin(e.dataset.ohTime),
+      name: e.dataset.ohName || '', govid: e.dataset.ohGovid || '', phone: (e.dataset.ohPhone || '').replace(/\D/g, '')
+    })).filter((r, i, a) => a.findIndex(x => x.id === r.id) === i).sort((a, b) => a.start - b.start);
+  }
+
+  // ---------- שרת ----------
+  async function api(path, body) {
+    const token = localStorage.getItem('accessToken');
+    if (!token) throw new Error('לא מחובר');
+    const res = await fetch(API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+    if (res.status === 401) throw new Error('ההתחברות פגה — רענן את הדף (F5) ונסה שוב');
+    if (!res.ok) throw new Error('השרת החזיר ' + res.status);
+    return true;
+  }
+  const setStatus = (r, s) => api('/update-appointment-status', { AppointmentId: r.id, AppointmentStatus: s, CalendarId: r.cal });
+  const resendWa = r => api('/update-appointment-confirmation-active', { CalendarId: r.cal, AppointmentId: r.id, IsConfirmationActive: true });
+
+  // ---------- ספירת וואטסאפ (בדפדפן הזה) ----------
+  const WKEY = d => 'oh360-wa-' + d;
+  const loadW = d => { try { return JSON.parse(localStorage.getItem(WKEY(d))) || {}; } catch (_) { return {}; } };
+  const bumpW = r => { const c = loadW(r.date); c[r.id] = (c[r.id] || 0) + 1; try { localStorage.setItem(WKEY(r.date), JSON.stringify(c)); } catch (_) {} };
+  const waCount = r => (r.cf === CF.SENT || r.cf === CF.CONFIRMED ? 1 : 0) + (loadW(r.date)[r.id] || 0);
+  try {
+    const lim = new Date(Date.now() - 14 * 864e5), ls = lim.getFullYear() + pad(lim.getMonth() + 1) + pad(lim.getDate());
+    Object.keys(localStorage).forEach(k => { const m = k.match(/^oh360-wa-(\d{8})$/); if (m && m[1] < ls) localStorage.removeItem(k); });
+  } catch (_) {}
+
+  // ---------- העתקה וחלון גדול ----------
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) {}
+    try { const ta = el('textarea', { style: 'position:fixed;top:-1000px;opacity:0' }); ta.value = t; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; }
+  }
+  function chip(label, value, title) {
+    const b = el('button', { class: 'oh-copyid', type: 'button', title: title || ('העתק ' + value) }, label);
+    shield(b);
+    b.addEventListener('click', async () => { const ok = await copyText(value); b.textContent = ok ? '✓' : '✗'; b.classList.toggle('oh-copied', ok); setTimeout(() => { b.textContent = label; b.classList.remove('oh-copied'); }, 1200); });
+    return b;
+  }
+  function showBig(name, govid) {
+    document.querySelector('.oh-big')?.remove();
+    const d = govid.replace(/\D/g, '');
+    const g = d.length === 9 ? d.slice(0, 3) + ' ' + d.slice(3, 6) + ' ' + d.slice(6) : govid;
+    const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    const box = el('div', { class: 'oh-big', role: 'dialog' }, el('div', { class: 'oh-big-card' },
+      el('div', { class: 'oh-big-label' }, 'שם'), el('div', { class: 'oh-big-name' }, name || '—'),
+      el('div', { class: 'oh-big-label' }, 'תעודת זהות'), el('div', { class: 'oh-big-id', dir: 'ltr' }, g),
+      el('div', { class: 'oh-big-hint' }, 'לחיצה בכל מקום סוגרת')));
+    shield(box); box.addEventListener('click', close);
+    document.addEventListener('keydown', key, true);
+    document.body.append(box);
+  }
+
+  // ---------- כלים בכל שורה ----------
+  const picked = new Set();
+  function decorate() {
+    rows().forEach(r => {
+      const c = r.el.querySelector('.appointment-container');
+      if (!c) return;
+      let tools = c.querySelector(':scope > .oh360-tools');
+      const sig = [r.st, r.cf, waCount(r), picked.has(r.id)].join('|');
+      if (tools && tools.dataset.sig === sig) return;
+      if (!tools) { tools = el('div', { class: 'oh360-tools' }); shield(tools); c.prepend(tools); }
+      tools.dataset.sig = sig;
+      const cb = el('input', { type: 'checkbox', class: 'oh-rowcb', title: 'בחר' });
+      cb.checked = picked.has(r.id);
+      cb.addEventListener('change', () => { cb.checked ? picked.add(r.id) : picked.delete(r.id); updateBar(); });
+      const stBtn = (s, label, title) => {
+        const b = el('button', { type: 'button', class: 'oh360-st oh360-st' + s + (r.st === String(s) ? ' on' : ''), title }, label);
+        b.addEventListener('click', async () => {
+          if (r.st === String(s)) return;
+          b.disabled = true;
+          try { await setStatus(r, s); location.reload(); } catch (e) { alert(e.message); b.disabled = false; }
+        });
+        return b;
+      };
+      const n = waCount(r);
+      tools.replaceChildren(
+        cb,
+        el('span', { class: 'oh360-stlabel oh360-sl' + r.st }, ST_HE[+r.st] || ''),
+        stBtn(1, 'הגיע', 'סמן: הגיע וממתין'), stBtn(2, '✓', 'סמן: התקבל (V)'), stBtn(3, '✗', 'סמן: לא הגיע'),
+        el('span', { class: 'oh-b oh-b-wa' + (n >= 2 ? ' oh-b-strong' : '') + (n ? '' : ' oh-b-zero'), title: 'וואטסאפים שנשלחו' }, 'W' + n),
+        r.govid ? chip('ת"ז', r.govid) : '',
+        r.govid ? (() => { const b = el('button', { class: 'oh-copyid', type: 'button', title: 'הצג שם ות"ז בגדול' }, '🔍'); b.addEventListener('click', () => showBig(r.name, r.govid)); return b; })() : '',
+        r.phoneAppt ? el('span', { class: 'oh-phone-tag' }, r.st === '2' ? '📞 טופל' : r.st === '3' ? '📵 לא זמין' : '📞 טלפוני') : '',
+        r.moked ? el('span', { class: 'oh-phone-tag oh360-moked' }, '☎ ללא הפסקה') : ''
+      );
+    });
+    updateDock();
+  }
+
+  // ---------- וואטסאפ חוזר ----------
+  async function runResend(ids, out) {
+    out.replaceChildren();
+    const all = rows();
+    let ok = 0;
+    for (const id of ids) {
+      const r = all.find(x => x.id === id);
+      if (!r) continue;
+      const label = r.time + ' ' + r.name;
+      if (r.cf !== CF.SENT && r.cf !== CF.CONFIRMED) { log(out, label + ': התזכורת לא פעילה לתור הזה, דילגתי', 'oh-bad'); continue; }
+      try { await resendWa(r); bumpW(r); ok++; log(out, label + ': יישלח שוב'); } catch (e) { log(out, label + ': ' + e.message, 'oh-bad'); if (/התחברות/.test(e.message)) break; }
+      await sleep(300);
+    }
+    log(out, `הסתיים: ${ok} מתוך ${ids.length}. אודורו שולח תוך כחצי דקה. הדף יתרענן.`, ok === ids.length ? 'oh-good' : 'oh-bad');
+    if (ok) setTimeout(() => location.reload(), 2500);
+  }
+  const log = (box, msg, cls = '') => { box.append(el('div', { class: cls }, msg)); box.scrollTop = box.scrollHeight; };
+
+  // ---------- פס פעולות לנבחרים ----------
+  const barCount = el('span', { class: 'oh-bar-count' });
+  const barOut = el('div', { class: 'oh-log' });
+  const btnWa = el('button', { class: 'oh-bar-btn oh-bar-wa' }, '🔁 וואטסאפ מחדש');
+  const btnClear = el('button', { class: 'oh-bar-btn oh-bar-clear' }, 'נקה בחירה');
+  const bar = el('div', { class: 'oh-bar oh-hidden' }, el('div', { class: 'oh-bar-top' }, barCount, btnWa, btnClear), barOut);
+  shield(bar);
+  function updateBar() { barCount.textContent = 'נבחרו ' + picked.size; bar.classList.toggle('oh-hidden', !picked.size); }
+  btnClear.onclick = () => { picked.clear(); barOut.replaceChildren(); decorate(); updateBar(); };
+  btnWa.onclick = async () => {
+    const ids = [...picked];
+    if (!confirm(`לשלוח שוב וואטסאפ ל-${ids.length} תורים?`)) return;
+    btnWa.disabled = true;
+    try { await runResend(ids, barOut); } finally { btnWa.disabled = false; }
+  };
+
+  // ---------- חלון "וואטסאפ חוזר" לפי שעות ----------
+  const panel = el('div', { class: 'oh-panel oh-hidden' });
+  shield(panel);
+  function renderPanel() {
+    const from = el('input', { type: 'number', min: '0', max: '23', class: 'oh360-h', value: '' });
+    const to = el('input', { type: 'number', min: '0', max: '24', class: 'oh360-h', value: '' });
+    const inclConf = el('input', { type: 'checkbox' }); inclConf.checked = true;
+    const onlyOnce = el('input', { type: 'checkbox' }); onlyOnce.checked = true;
+    const listBox = el('div', { class: 'oh-list' });
+    const out = el('div', { class: 'oh-log' });
+    const run = el('button', { class: 'oh-primary' }, 'שלח שוב וואטסאפ');
+    let shown = [];
+    const draw = () => {
+      const a = +from.value * 60, b = +to.value * 60;
+      shown = rows().filter(r => r.start >= a && r.start < b && (r.cf === CF.SENT || (inclConf.checked && r.cf === CF.CONFIRMED)) && r.st !== '2' && r.st !== '3' && (!onlyOnce.checked || waCount(r) <= 1));
+      listBox.replaceChildren(...(shown.length ? shown.map(r => {
+        const cb = el('input', { type: 'checkbox' }); cb.checked = true; cb.dataset.id = r.id;
+        return el('label', { class: 'oh-item' }, cb, el('span', { class: 'oh-time' }, r.time), el('span', { class: 'oh-name' }, r.name),
+          el('span', { class: 'oh-st ' + (r.cf === CF.CONFIRMED ? 'oh-st-confirmed' : 'oh-st-sent') }, r.cf === CF.CONFIRMED ? 'אישר' : 'לא אישר'));
+      }) : [el('div', { class: 'oh-empty' }, 'אין תורים מתאימים בטווח')]));
+      run.textContent = `שלח שוב וואטסאפ (${shown.length})`;
+    };
+    const setH = (a, b) => { from.value = a; to.value = Math.min(24, b); draw(); };
+    const h = new Date().getHours();
+    [from, to, inclConf, onlyOnce].forEach(x => x.addEventListener('change', draw));
+    run.onclick = async () => {
+      const ids = [...listBox.querySelectorAll('input:checked')].map(c => c.dataset.id);
+      if (!ids.length) return alert('לא נבחרו תורים');
+      if (!confirm(`לשלוח שוב וואטסאפ ל-${ids.length} תורים?`)) return;
+      run.disabled = true;
+      try { await runResend(ids, out); } finally { run.disabled = false; }
+    };
+    const q = (label, a, b) => el('button', { class: 'oh-chip', onclick: () => setH(a, b) }, label);
+    panel.replaceChildren(
+      el('div', { class: 'oh-header' }, el('span', {}, 'וואטסאפ חוזר'), el('button', { class: 'oh-x', onclick: () => panel.classList.add('oh-hidden') }, '×')),
+      el('div', { class: 'oh-body' },
+        el('div', { class: 'oh-row' }, 'משעה ', from, ' עד ', to),
+        el('div', { class: 'oh-row' }, q('השעה הקרובה', h, h + 1), q('שעתיים', h, h + 2), q('עד סוף היום', h, 24), q('כל היום', 0, 24)),
+        el('label', { class: 'oh-row' }, inclConf, ' כולל מי שכבר אישר'),
+        el('label', { class: 'oh-row' }, onlyOnce, ' רק מי שקיבל וואטסאפ פעם אחת'),
+        listBox, run, out));
+    setH(h, h + 1);
+  }
+
+  // ---------- תורים טלפוניים ----------
+  const phonePop = el('div', { class: 'oh-phone-pop oh-hidden' });
+  shield(phonePop);
+  function renderPhone() {
+    const list = rows().filter(r => r.phoneAppt), t = now();
+    const closed = r => r.st === '2' || r.st === '3';
+    const left = list.filter(r => !closed(r)).length;
+    const items = list.map(r => {
+      const late = !closed(r) && r.date === t.day && r.start + 15 <= t.min;
+      const done = el('button', { class: 'oh-copyid', type: 'button', title: 'סמן V באודורו' }, r.st === '2' ? '✓ טופל' : 'סמן טופל');
+      if (closed(r)) done.disabled = true;
+      done.addEventListener('click', async () => { done.disabled = true; try { await setStatus(r, 2); location.reload(); } catch (e) { alert(e.message); done.disabled = false; } });
+      return el('div', { class: 'oh-phone-item' + (r.st === '2' ? ' oh-pi-done' : '') + (r.st === '3' ? ' oh-pi-na' : '') + (late ? ' oh-pi-late' : '') },
+        el('div', { class: 'oh-pi-main' }, el('span', { class: 'oh-time' }, r.time), el('span', { class: 'oh-name' }, r.name),
+          late ? el('span', { class: 'oh-pi-latetag' }, 'עבר') : '', r.st === '3' ? el('span', { class: 'oh-pi-natag' }, 'לא זמין') : ''),
+        el('div', { class: 'oh-pi-actions' }, r.phone ? el('span', { class: 'oh-pi-phone', dir: 'ltr' }, r.phone) : '',
+          r.phone ? chip('טלפון', r.phone) : '', r.govid ? chip('ת"ז', r.govid) : '', done));
+    });
+    phonePop.replaceChildren(
+      el('div', { class: 'oh-header' }, el('span', {}, `תורים טלפוניים — נותרו ${left} מתוך ${list.length}`), el('button', { class: 'oh-x', onclick: () => phonePop.classList.add('oh-hidden') }, '×')),
+      el('div', { class: 'oh-body' }, el('div', { class: 'oh-phone-list' }, items.length ? items : el('div', { class: 'oh-empty' }, 'אין תורים טלפוניים ביום הזה'))));
+  }
+
+  // ---------- כפתורים עליונים ----------
+  const waBtn = el('button', { class: 'oh-toggle' }, '🔁 וואטסאפ חוזר');
+  const phoneBtn = el('button', { class: 'oh-phone-btn' }, '📞');
+  waBtn.onclick = () => { phonePop.classList.add('oh-hidden'); panel.classList.toggle('oh-hidden'); if (!panel.classList.contains('oh-hidden')) renderPanel(); };
+  phoneBtn.onclick = () => { panel.classList.add('oh-hidden'); phonePop.classList.toggle('oh-hidden'); if (!phonePop.classList.contains('oh-hidden')) renderPhone(); };
+  function updateDock() {
+    const list = rows().filter(r => r.phoneAppt), left = list.filter(r => r.st !== '2' && r.st !== '3').length;
+    const txt = list.length ? `📞 טלפוניים ${left}/${list.length}` : '📞 0';
+    if (phoneBtn.textContent !== txt) phoneBtn.textContent = txt;
+    phoneBtn.classList.toggle('oh-phone-btn-alert', left > 0);
+  }
+  const dock = el('div', { class: 'oh-dock oh360-dock' }, waBtn, phoneBtn);
+  shield(dock);
+  document.body.append(dock, panel, phonePop, bar);
+
+  let tm;
+  new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(decorate, 250); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-oh-st', 'data-oh-cf', 'data-oh-id'] });
+  setTimeout(decorate, 800);
+})();
