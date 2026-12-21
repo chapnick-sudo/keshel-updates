@@ -23,7 +23,13 @@
       const dt = String(a.displayDateTime || a.dateTime || '');
       setA(ev, 'data-oh-id', a.id);
       setA(ev, 'data-oh-cal', a.calId);
-      setA(ev, 'data-oh-st', a.status);
+      // סטטוס שהתוסף כבר הציג מקומית (נעילה): לא דורסים אותו בנתון ישן, עד שאודורו מתעדכן או שעברו 2 דקות
+      const lock = ev.getAttribute('data-oh-lock');
+      if (lock) {
+        const [ls, lt] = lock.split('|');
+        if (String(a.status) === ls || Date.now() - +lt > 120000) ev.removeAttribute('data-oh-lock');
+      }
+      if (!ev.hasAttribute('data-oh-lock')) setA(ev, 'data-oh-st', a.status);
       setA(ev, 'data-oh-cf', a.confirmationStatus);
       setA(ev, 'data-oh-type', a.appointmentTypeId);
       setA(ev, 'data-oh-src', a.appointmentSource || '');
@@ -34,14 +40,19 @@
       setA(ev, 'data-oh-phone', p.phone || p.additionalPhone || '');
     });
   }
-  // רענון היומן בלי לרענן את הדף: מבקשים מאודורו לטעון מחדש את נתוני היום (כמו שהוא עושה בעצמו אחרי שינוי)
+  // רענון היומן בלי לרענן את הדף: מבקשים מאודורו לטעון מחדש את נתוני היום
   let store = null;
   function findStore() {
     if (store) return store;
     const root = document.getElementById('root');
     const ck = root && Object.keys(root).find(k => k.startsWith('__reactContainer'));
+    // קודם לאורך שרשרת הילדים הראשונה (ה-Provider נמצא בדרך כלל קרוב לשורש), ואחר כך חיפוש רחב
+    for (let f = ck && root[ck], d = 0; f && d < 300; f = f.child, d++) {
+      const p = f.memoizedProps;
+      if (p && p.store && typeof p.store.dispatch === 'function') return (store = p.store);
+    }
     const stack = ck ? [root[ck]] : [];
-    for (let n = 0; stack.length && n < 20000; n++) {
+    for (let n = 0; stack.length && n < 200000; n++) {
       const f = stack.pop();
       if (!f) continue;
       const p = f.memoizedProps;
@@ -52,8 +63,8 @@
     return null;
   }
   document.addEventListener('oh360-refresh', () => {
-    try { const s = findStore(); if (s) { s.dispatch({ type: 'app/forceCalendarRender' }); return; } } catch (_) {}
-    location.reload();
+    // רענון שקט של נתוני היום. אם לא נמצאה הדרך — לא עושים כלום (לא מרעננים את הדף).
+    try { const s = findStore(); if (s) s.dispatch({ type: 'app/forceCalendarRender' }); } catch (_) {}
   });
 
   let t;
@@ -123,12 +134,14 @@
     return true;
   }
   // מבקש מאודורו לטעון מחדש את היומן (בלי רענון הדף). הגשר מבצע, ואם לא הצליח — מרענן את הדף.
+  // רענון שקט אחד של אודורו, כמה שניות אחרי הפעולה האחרונה (כמה לחיצות ברצף = רענון אחד)
   let refreshT;
-  const refreshCal = () => {
-    document.dispatchEvent(new CustomEvent('oh360-refresh'));
+  const refreshCal = (ms = 8000) => {
     clearTimeout(refreshT);
-    refreshT = setTimeout(() => document.dispatchEvent(new CustomEvent('oh360-refresh')), 2500); // ליתר ביטחון, אם התשובה הראשונה הגיעה מוקדם מדי
+    refreshT = setTimeout(() => document.dispatchEvent(new CustomEvent('oh360-refresh')), ms);
   };
+  // הצגה מיידית של סטטוס חדש בשורה (צבע ועיגול), לפני שאודורו מתעדכן
+  const showLocal = (r, s) => { r.el.setAttribute('data-oh-lock', s + '|' + Date.now()); r.el.setAttribute('data-oh-st', String(s)); decorate(); };
   const renderPhoneSoon = () => setTimeout(() => { if (!phonePop.classList.contains('oh-hidden')) renderPhone(); }, 1200);
   const setStatus = (r, s) => api('/update-appointment-status', { AppointmentId: r.id, AppointmentStatus: s, CalendarId: r.cal });
   const resendWa = r => api('/update-appointment-confirmation-active', { CalendarId: r.cal, AppointmentId: r.id, IsConfirmationActive: true });
@@ -208,7 +221,10 @@
       const go = async s => {
         if (dot.disabled || s === cur) return;
         dot.disabled = true; dot.classList.add('oh360-busy');
-        try { await setStatus(r, s); refreshCal(); } catch (e) { alert(e.message); dot.disabled = false; dot.classList.remove('oh360-busy'); }
+        const prev = r.st;
+        showLocal(r, s);
+        try { await setStatus(r, s); refreshCal(); }
+        catch (e) { r.el.removeAttribute('data-oh-lock'); r.el.setAttribute('data-oh-st', prev); decorate(); alert(e.message); }
       };
       dot.addEventListener('click', () => go(NEXT[cur]));
       dot.addEventListener('contextmenu', e => { e.preventDefault(); go(cur === 3 ? 0 : 3); });
@@ -240,7 +256,7 @@
       await sleep(300);
     }
     log(out, `הסתיים: ${ok} מתוך ${ids.length}. אודורו שולח תוך כחצי דקה.`, ok === ids.length ? 'oh-good' : 'oh-bad');
-    if (ok) { refreshCal(); setTimeout(refreshCal, 30000); }
+    if (ok) refreshCal(30000); // אחרי שאודורו שלח, כדי לראות את הסטטוס החדש
   }
   const log = (box, msg, cls = '') => { box.append(el('div', { class: cls }, msg)); box.scrollTop = box.scrollHeight; };
 
@@ -315,7 +331,7 @@
       const late = !closed(r) && r.date === t.day && r.start + 15 <= t.min;
       const done = el('button', { class: 'oh-copyid', type: 'button', title: 'סמן V באודורו' }, r.st === '2' ? '✓ טופל' : 'סמן טופל');
       if (closed(r)) done.disabled = true;
-      done.addEventListener('click', async () => { done.disabled = true; try { await setStatus(r, 2); refreshCal(); renderPhoneSoon(); } catch (e) { alert(e.message); done.disabled = false; } });
+      done.addEventListener('click', async () => { done.disabled = true; try { showLocal(r, 2); await setStatus(r, 2); refreshCal(); renderPhoneSoon(); } catch (e) { alert(e.message); done.disabled = false; } });
       return el('div', { class: 'oh-phone-item' + (r.st === '2' ? ' oh-pi-done' : '') + (r.st === '3' ? ' oh-pi-na' : '') + (late ? ' oh-pi-late' : '') },
         el('div', { class: 'oh-pi-main' }, el('span', { class: 'oh-time' }, r.time), el('span', { class: 'oh-name' }, r.name),
           late ? el('span', { class: 'oh-pi-latetag' }, 'עבר') : '', r.st === '3' ? el('span', { class: 'oh-pi-natag' }, 'לא זמין') : ''),
