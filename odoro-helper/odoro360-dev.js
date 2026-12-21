@@ -39,9 +39,7 @@
       setA(ev, 'data-oh-govid', p.govId || p.passportNumber || '');
       setA(ev, 'data-oh-phone', p.phone || p.additionalPhone || '');
       setA(ev, 'data-oh-updated', a.lastUpdated || '');
-      let stats = '';
-      try { stats = p.patientStatistics ? JSON.stringify(p.patientStatistics).slice(0, 600) : ''; } catch (_) {}
-      setA(ev, 'data-oh-stats', stats);
+
     });
   }
   // רענון היומן בלי לרענן את הדף: מבקשים מאודורו לטעון מחדש את נתוני היום
@@ -121,7 +119,7 @@
       phoneAppt: e.dataset.ohType === '1', moked: e.dataset.ohSrc === 'MaccabiMoked',
       date: e.dataset.ohDate, time: e.dataset.ohTime, start: toMin(e.dataset.ohTime),
       name: e.dataset.ohName || '', govid: e.dataset.ohGovid || '', phone: (e.dataset.ohPhone || '').replace(/\D/g, ''),
-      updated: e.dataset.ohUpdated || '', stats: e.dataset.ohStats || ''
+      updated: e.dataset.ohUpdated || ''
     })).filter((r, i, a) => a.findIndex(x => x.id === r.id) === i).sort((a, b) => a.start - b.start);
   }
 
@@ -211,21 +209,46 @@
     if (r.st !== '1') return null;
     let t = loadArr(r.date)[r.id];
     if (!t && r.updated) {
-      const u = Date.parse(r.updated);
+      const m = r.updated.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/); // אודורו: 21/12/2026 15:32:29
+      const u = m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime() : Date.parse(r.updated);
       if (u && new Date(u).toDateString() === new Date().toDateString()) t = u;
     }
     if (!t) return null;
     const m = Math.floor((Date.now() - t) / 60000);
     return m >= 0 && m < 600 ? m : null;
   }
-  // מספר אי-הגעות קודמות, מתוך הסטטיסטיקה של אודורו (אם יש שם שדה כזה)
-  function noShows(r) {
-    if (!r.stats) return 0;
-    let o; try { o = JSON.parse(r.stats); } catch (_) { return 0; }
-    let n = 0;
-    const walk = x => { if (!x || typeof x !== 'object') return; for (const [k, v] of Object.entries(x)) { if (typeof v === 'number' && /no.?show|not.?arriv|did.?not|missed|absen/i.test(k)) n = Math.max(n, v); else if (typeof v === 'object') walk(v); } };
-    walk(o);
-    return n;
+  // מספר אי-הגעות קודמות — מהסטטיסטיקה של אודורו (אותה שאילתה שחלון התור משתמש בה).
+  // נשמר בזיכרון של היום, כדי לשאול על כל מטופל פעם אחת ביום בלבד.
+  const NKEY = 'oh360-ns-' + now().day;
+  let nsCache = (() => { try { return JSON.parse(localStorage.getItem(NKEY)) || {}; } catch (_) { return {}; } })();
+  const nsPending = new Set();
+  const noShows = r => nsCache[r.govid] || 0;
+  async function loadNoShows(list) {
+    const todo = [...new Set(list.filter(r => r.govid && !(r.govid in nsCache) && !nsPending.has(r.govid)).map(r => r.govid))].slice(0, 80);
+    if (!todo.length) return;
+    const token = localStorage.getItem('accessToken');
+    if (!token) return;
+    todo.forEach(g => nsPending.add(g));
+    const cal = list.find(r => r.cal)?.cal;
+    let changed = false;
+    const one = async g => {
+      try {
+        const res = await fetch('https://360api.odoro.co.il/api/patients/GetPatientStatistics', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ calendarId: cal, patientId: g, periodType: 'past' })
+        });
+        if (!res.ok) { nsCache[g] = 0; return; } // לא לשאול שוב על אותו מטופל
+        const j = await res.json();
+        const d = (j && (j.data || j)) || {};
+        nsCache[g] = +d['3'] || 0; // 3 = לא הגיע
+        changed = true;
+      } catch (_) { nsCache[g] = 0; } finally { nsPending.delete(g); }
+    };
+    for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(one)); // 3 בכל פעם
+    if (changed) {
+      try { Object.keys(localStorage).forEach(k => { if (/^oh360-ns-\d{8}$/.test(k) && k !== NKEY) localStorage.removeItem(k); }); localStorage.setItem(NKEY, JSON.stringify(nsCache)); } catch (_) {}
+      decorate();
+    }
   }
 
   // ---------- כלים בכל שורה ----------
@@ -250,6 +273,7 @@
     if (!syncMode()) return;
     const all = rows();
     trackArrivals(all);
+    loadNoShows(all);
     renderSummary(all);
     all.forEach(r => {
       const c = r.el.querySelector('.appointment-container');
