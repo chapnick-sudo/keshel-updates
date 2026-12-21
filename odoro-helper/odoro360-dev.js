@@ -117,7 +117,12 @@
     return true;
   }
   // מבקש מאודורו לטעון מחדש את היומן (בלי רענון הדף). הגשר מבצע, ואם לא הצליח — מרענן את הדף.
-  const refreshCal = () => document.dispatchEvent(new CustomEvent('oh360-refresh'));
+  let refreshT;
+  const refreshCal = () => {
+    document.dispatchEvent(new CustomEvent('oh360-refresh'));
+    clearTimeout(refreshT);
+    refreshT = setTimeout(() => document.dispatchEvent(new CustomEvent('oh360-refresh')), 2500); // ליתר ביטחון, אם התשובה הראשונה הגיעה מוקדם מדי
+  };
   const renderPhoneSoon = () => setTimeout(() => { if (!phonePop.classList.contains('oh-hidden')) renderPhone(); }, 1200);
   const setStatus = (r, s) => api('/update-appointment-status', { AppointmentId: r.id, AppointmentStatus: s, CalendarId: r.cal });
   const resendWa = r => api('/update-appointment-confirmation-active', { CalendarId: r.cal, AppointmentId: r.id, IsConfirmationActive: true });
