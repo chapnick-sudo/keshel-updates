@@ -87,7 +87,7 @@
   window.__oh360 = true;
 
   const API = 'https://360api.odoro.co.il/api/calendar';
-  const ST_HE = ['ממתין', 'הגיע', 'התקבל', 'לא הגיע'];
+  const ST_HE = ['מוזמן', 'ממתין', 'התקבל', 'לא הגיע']; // כמו באודורו: מוזמן = עוד לא הגיע, ממתין = הגיע ומחכה
   const DOT_SVG = [
     '',
     '<svg viewBox="0 0 16 16" width="13" height="13"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 4.5V8l2.3 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -195,7 +195,7 @@
   const loadArr = d => { try { return JSON.parse(localStorage.getItem(AKEY(d))) || {}; } catch (_) { return {}; } };
   const saveArr = (d, o) => { try { localStorage.setItem(AKEY(d), JSON.stringify(o)); } catch (_) {} };
   const lastSt = {};
-  // רושם מתי תור עבר ל"הגיע" (בכל דרך — דרך התוסף או דרך אודורו), כדי למדוד זמן המתנה
+  // רושם מתי תור עבר ל"ממתין" (הגיע) (בכל דרך — דרך התוסף או דרך אודורו), כדי למדוד זמן המתנה
   function trackArrivals(list) {
     const byDay = {};
     list.forEach(r => {
@@ -263,10 +263,10 @@
       const cb = el('input', { type: 'checkbox', class: 'oh-rowcb', title: 'בחר' });
       cb.checked = picked.has(r.id);
       cb.addEventListener('change', () => { cb.checked ? picked.add(r.id) : picked.delete(r.id); updateBar(); });
-      // עיגול סטטוס אחד: לחיצה = המצב הבא (ממתין ← הגיע ← התקבל ← ממתין), לחיצה ימנית = לא הגיע (ושוב = ממתין)
+      // עיגול סטטוס אחד: לחיצה = המצב הבא (מוזמן ← ממתין ← התקבל ← מוזמן), לחיצה ימנית = לא הגיע (ושוב = מוזמן)
       const cur = +r.st || 0;
       const NEXT = { 0: 1, 1: 2, 2: 0, 3: 0 };
-      const HINT = ['לחיצה: הגיע', 'לחיצה: התקבל', 'לחיצה: חזרה לממתין', 'לחיצה: חזרה לממתין'];
+      const HINT = ['לחיצה: ממתין (הגיע)', 'לחיצה: התקבל', 'לחיצה: חזרה למוזמן', 'לחיצה: חזרה למוזמן'];
       const dot = el('button', { type: 'button', class: 'oh360-dot oh360-dot' + cur, title: (ST_HE[cur] || '') + ' — ' + HINT[cur] + ' · לחיצה ימנית: לא הגיע' });
       dot.innerHTML = DOT_SVG[cur] || '';
       const go = async s => {
@@ -317,7 +317,7 @@
       const lateEl = !today ? '' : (!late || late.min < 10)
         ? el('span', { class: 'oh360-late ok' }, '✓ בזמן')
         : el('span', { class: 'oh360-late' + (late.min >= 30 ? ' bad' : '') }, `⏱ מאחר ב-${late.min} דק'`, el('small', {}, `התור של ${late.time} עוד לא התקבל`));
-      summary.replaceChildren(k('oh360-i0', 'ממתינים', cnt[0]), k('oh360-i1', 'הגיעו', cnt[1]), k('oh360-i2', 'התקבלו', cnt[2]), k('oh360-i3', 'לא הגיעו', cnt[3]), lateEl);
+      summary.replaceChildren(k('oh360-i0', 'מוזמנים', cnt[0]), k('oh360-i1', 'ממתינים', cnt[1]), k('oh360-i2', 'התקבלו', cnt[2]), k('oh360-i3', 'לא הגיעו', cnt[3]), lateEl);
     }
     // פעם אחת בטעינה: גלילה לתור הבא של היום
     if (!scrolled && today) {
