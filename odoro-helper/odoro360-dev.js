@@ -167,7 +167,8 @@
   const picked = new Set();
   // תצוגת יום בלבד: שם העיצוב והכלים. בשבוע, חודש, רשימה ובמסכים אחרים — לא נוגעים.
   const onCalendar = () => location.pathname.startsWith('/calendar');
-  const isDay = () => onCalendar() && /view=day/.test(location.hash) && !!document.querySelector('.rbc-time-view') && document.querySelectorAll('.rbc-time-header-content, .rbc-day-slot').length <= 3;
+  // תצוגת יום לפי סוג התצוגה בכתובת. (כשמסומן "הסתרת חלונות זמן ללא שעות קבלה", היום מחולק לכמה קטעים — זה עדיין יום.)
+  const isDay = () => onCalendar() && (/view=day/.test(location.hash) || (!/view=/.test(location.hash) && !!document.querySelector('.rbc-time-view'))) && !!document.querySelector('.rbc-time-view');
   function syncMode() {
     const day = isDay();
     document.documentElement.classList.toggle('oh360-day', day);
