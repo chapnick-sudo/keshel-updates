@@ -7,13 +7,19 @@
   const KEY = 'oh360-menu-style';
   const get = () => { try { return localStorage.getItem(KEY) === 'a' ? 'a' : 'c'; } catch (_) { return 'c'; } };
   const isMenu = t => t.length < 400 && ((t.includes('מחיקת תור') && t.includes('גזירת תור')) || (t.includes('קביעת תור חדש') && t.includes('חסימת חלון זמן')));
-  let cur = null;
+  let cur = null, at = null;
+  // צמוד לעכבר: נפתח למטה, ואם אין מקום — למעלה. תמיד בתוך המסך.
   function fit() {
-    if (!cur || !cur.isConnected) return;
+    if (!cur || !cur.isConnected || !at) return;
     cur.style.marginLeft = cur.style.marginTop = '0px';
-    const r = cur.getBoundingClientRect(), dx = Math.min(0, innerWidth - 8 - r.right) || Math.max(0, 8 - r.left), dy = Math.min(0, innerHeight - 8 - r.bottom) || Math.max(0, 8 - r.top);
-    if (dx) cur.style.marginLeft = dx + 'px'; if (dy) cur.style.marginTop = dy + 'px';
+    const r = cur.getBoundingClientRect(), M = 8;
+    let x = at.x, y = at.y;
+    if (x + r.width > innerWidth - M) x = at.x - r.width;
+    if (y + r.height > innerHeight - M) y = at.y - r.height;
+    x = Math.max(M, Math.min(x, innerWidth - M - r.width)); y = Math.max(M, Math.min(y, innerHeight - M - r.height));
+    cur.style.marginLeft = (x - r.left) + 'px'; cur.style.marginTop = (y - r.top) + 'px';
   }
+  const refit = () => { fit(); requestAnimationFrame(fit); [40, 150, 350].forEach(t => setTimeout(fit, t)); };
   function style(n) {
     if (!isMenu(n.textContent)) return;
     const p = [...n.querySelectorAll('p')].filter(e => KIND[e.textContent.trim()]); if (p.length < 3) return;
@@ -31,8 +37,8 @@
       sw.append(b);
     });
     ['mousedown', 'mouseup', 'pointerdown', 'click'].forEach(ev => sw.addEventListener(ev, e => e.stopPropagation()));
-    menu.append(sw); cur = menu; fit();
+    menu.append(sw); cur = menu; refit();
   }
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.querySelector && n.querySelector('p')) style(n); }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('contextmenu', () => { setTimeout(fit, 0); setTimeout(fit, 120); });
+  document.addEventListener('contextmenu', e => { at = { x: e.clientX, y: e.clientY }; refit(); }, true);
 })();
