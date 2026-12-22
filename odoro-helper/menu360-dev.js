@@ -48,5 +48,5 @@
   }
   new MutationObserver(ms => { if (cur && cur.isConnected && ms.some(m => cur.contains(m.target))) { tagRows(cur); fit(); }
     for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.querySelector && n.querySelector('p')) style(n); }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
-  document.addEventListener('contextmenu', e => { at = { x: e.clientX, y: e.clientY }; refit(); }, true);
+  document.addEventListener('contextmenu', e => { if (cur && cur.isConnected && cur.contains(e.target)) return; at = { x: e.clientX, y: e.clientY }; refit(); }, true);
 })();
