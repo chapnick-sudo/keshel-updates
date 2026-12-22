@@ -117,21 +117,34 @@
   let hold = 0;
   document.addEventListener('pointerdown', e => { if (e.isTrusted && e.target.closest && e.target.closest('[data-ohb=time],[data-ohb=date],[role=listbox],[role=dialog],[data-ohb=more],[data-ohb=x],[data-ohb=cancel]')) hold++; }, true);
   document.addEventListener('keydown', e => { if (e.isTrusted && e.target.closest && e.target.closest('[data-ohb=time],[data-ohb=date]')) hold++; }, true);
-  async function pickTime(t, fresh) {
-    const mine = ++hold; let ok = false, tries = 0;
-    const want = shownDate();
-    for (const hard of [false, true, true]) { ok = await setTime(t, hard); if (ok || mine !== hold) break; }
-    let g = find(); if (!g || mine !== hold) return;
-    if (!g.root.contains(document.activeElement) || document.activeElement === g.time) (g.id.value ? g.save : g.id).focus();
+  const GUARD = 20000; // מ"ש מפתיחת הטופס
+  let openedAt = 0;
+  // שומר על שעה t עד שהתשובה המאוחרת של אודורו כבר לא יכולה להגיע, או עד שהמשתמש משנה מועד בעצמו
+  async function guard(t, want, mine) {
     const report = () => { const f = find(); if (!f) return; const d = formDate(f), badD = want && d && d !== want;
       warnAt = f.time.value + d; attr(f.root, 'data-ohb-warn', f.time.value !== t ? 'השעה ' + t + ' לא נקלטה. יש לבחור שעה ידנית.' : badD ? 'שים לב: התאריך בטופס (' + d + ') שונה מהיומן המוצג.' : null); };
-    report();
-    for (let end = Date.now() + (fresh ? 8000 : 1500); Date.now() < end; await wait(100)) {
-      if (mine !== hold) return; g = find(); if (!g) return;
+    report(); let tries = 0;
+    const end = Math.max(openedAt + GUARD, Date.now() + 1500);
+    for (; Date.now() < end; await wait(100)) {
+      if (mine !== hold) return; const g = find(); if (!g) return;
       if (g.time.value !== t && tries++ < 5) { const a = document.activeElement; await setTime(t, false); if (a && a.isConnected && document.activeElement !== a) a.focus(); }
     }
     if (mine === hold) report();
   }
+  async function pickTime(t) {
+    const mine = ++hold, want = shownDate();
+    for (const hard of [false, true, true]) if (await setTime(t, hard) || mine !== hold) break;
+    const g = find(); if (!g || mine !== hold) return;
+    if (!g.root.contains(document.activeElement) || document.activeElement === g.time) (g.id.value ? g.save : g.id).focus();
+    await guard(t, want, mine);
+  }
+  // המשתמש בחר שעה בעצמו (עכבר או מקלדת), גם כשהטופס נפתח מהכפתור של אודורו: שומרים גם עליה
+  const userPicked = () => { const mine = ++hold; setTimeout(() => { const f = find(); if (f && mine === hold && /^\d\d:\d\d$/.test(f.time.value)) guard(f.time.value, '', mine); }, 80); };
+  document.addEventListener('click', e => {
+    const o = e.isTrusted && e.target.closest && e.target.closest('[role=option]'), f = o && find(); if (!f) return;
+    if (/^\d\d:\d\d$/.test(tx(o))) userPicked();
+  }, true);
+  document.addEventListener('keydown', e => { if (!e.isTrusted || (e.key !== 'Enter' && e.key !== 'Tab')) return; const f = find(); if (f && e.target === f.time) userPicked(); }, true);
 
   // כפתור "תור חדש" של אודורו: סרגל פתוח (טקסט מלא) או מצומצם (רק +)
   const openBtn = () => document.querySelector('button[class*="buttonCalendar_newAppointment"], button[class*="buttonCalendar_plusLargeButton"]')
@@ -145,11 +158,11 @@
     const v = t.closest('.rbc-time-view'); if (!v) return;
     const g = [...v.querySelectorAll('.rbc-time-gutter .rbc-timeslot-group')].find(x => { const r = x.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
     const time = g && g.hasAttribute('data-oh-free') && rowTime(g); if (!time) return;
-    busy = true; let fresh = false;
+    busy = true;
     try {
-      if (!find()) { fresh = true; const b = openBtn(); if (b) b.click(); if (!b || !await until(find, 4000)) { toast('לא הצלחתי לפתוח את קביעת התור. אפשר לפתוח מהכפתור בסרגל הצד.'); return; } await wait(150); }
+      if (!find()) { const b = openBtn(); if (b) b.click(); if (!b || !await until(find, 4000)) { toast('לא הצלחתי לפתוח את קביעת התור. אפשר לפתוח מהכפתור בסרגל הצד.'); return; } await wait(150); }
     } finally { busy = false; }
-    if (find()) { await pickTime(time, fresh); tick(); }
+    if (find()) { await pickTime(time); tick(); }
   });
 
   function markSel(f) {
@@ -166,7 +179,7 @@
     on.forEach(e => attr(e, 'data-ohb-sel', '1'));
   }
   function tick() {
-    let f = null; try { f = find(); if (f) apply(f); else { more = false; picked = ''; prevNames = ''; } } catch (err) { if (f) attr(f.root, 'data-ohb-ready', null); }
+    let f = null; try { f = find(); if (f) { if (!openedAt) openedAt = Date.now(); apply(f); } else { openedAt = 0; more = false; picked = ''; prevNames = ''; } } catch (err) { if (f) attr(f.root, 'data-ohb-ready', null); }
     // אם הפאנל נסגר, מנקים סימון רוחב מהמכל
     document.querySelectorAll('[data-ohb=host]').forEach(h => { if (!f || h !== f.root.parentElement) h.removeAttribute('data-ohb'); });
     markSel(f);
