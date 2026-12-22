@@ -87,7 +87,7 @@
     if (!card) { card = mk('div', 'card'); const d = mk('div', 'cardt'); d.append(mk('b', 'cardn'), mk('span', 'cardi')); const ch = mk('button', 'cardx', 'החלפה'); ch.onclick = () => { const g = find(), c = g && leaf(g.root, 'נקה פרטי מטופל'); c && c.click(); picked = ''; }; card.append(d, ch); s1.append(card); }
     attr(root, 'data-ohb-picked', picked ? '1' : null);
     const cn = card.querySelector('b'), ci = card.querySelector('span'), idt = picked ? (ph === 'מספר דרכון' ? 'דרכון ' : 'ת"ז ') + picked : ''; if (tx(cn) !== nm) cn.textContent = nm; if (tx(ci) !== idt) ci.textContent = idt;
-    if (root.hasAttribute('data-ohb-warn') && f.time.value !== warnAt) attr(root, 'data-ohb-warn', null);
+    if (root.hasAttribute('data-ohb-warn') && f.time.value + formDate(f) !== warnAt) attr(root, 'data-ohb-warn', null);
     // כפתורים
     tag(f.save.parentElement, 'btns'); tag(f.save, 'save'); tag(f.cancel, 'cancel');
     const miss = !f.id.value.trim() ? 'יש למלא ' + (f.id.placeholder === 'מספר דרכון' ? 'מספר דרכון' : 'תעודת זהות') : !f.first.value.trim() ? 'יש למלא שם פרטי' : 'חסרים פרטים';
@@ -124,7 +124,7 @@
     let g = find(); if (!g || mine !== hold) return;
     if (!g.root.contains(document.activeElement) || document.activeElement === g.time) (g.id.value ? g.save : g.id).focus();
     const report = () => { const f = find(); if (!f) return; const d = formDate(f), badD = want && d && d !== want;
-      warnAt = f.time.value; attr(f.root, 'data-ohb-warn', f.time.value !== t ? 'השעה ' + t + ' לא נקלטה. יש לבחור שעה ידנית.' : badD ? 'שים לב: התאריך בטופס (' + d + ') שונה מהיומן המוצג.' : null); };
+      warnAt = f.time.value + d; attr(f.root, 'data-ohb-warn', f.time.value !== t ? 'השעה ' + t + ' לא נקלטה. יש לבחור שעה ידנית.' : badD ? 'שים לב: התאריך בטופס (' + d + ') שונה מהיומן המוצג.' : null); };
     report();
     for (let end = Date.now() + (fresh ? 8000 : 1500); Date.now() < end; await wait(100)) {
       if (mine !== hold) return; g = find(); if (!g) return;
@@ -148,7 +148,7 @@
     busy = true; let fresh = false;
     try {
       if (!find()) { fresh = true; const b = openBtn(); if (b) b.click(); if (!b || !await until(find, 4000)) { toast('לא הצלחתי לפתוח את קביעת התור. אפשר לפתוח מהכפתור בסרגל הצד.'); return; } await wait(150); }
-      } finally { busy = false; }
+    } finally { busy = false; }
     if (find()) { await pickTime(time, fresh); tick(); }
   });
 
