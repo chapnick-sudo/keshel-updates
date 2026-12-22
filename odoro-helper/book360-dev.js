@@ -57,6 +57,9 @@
     if (phone) { const row = [...wrap1.children].find(c => c.contains(phone)); tag(row, 'contents'); tag(cellIn(phone, row), 'phone'); }
     if (addr) { const row = common(addr, f.city); tag(row, 'contents'); tag(cellIn(f.city, row), 'more'); attr(cellIn(f.city, row), 'data-ohb-l', 'עיר'); tag(cellIn(addr, row), 'more'); attr(cellIn(addr, row), 'data-ohb-l', 'כתובת'); if (info) { tag(cellIn(info, row), 'more'); attr(cellIn(info, row), 'data-ohb-l', 'מידע נוסף על המטופל'); } }
     [...wrap1.children].forEach(c => { if (/^(הוספת הערה על המטופל|צירוף מטופל)/.test(tx(c)) && c.getAttribute('data-ohb') !== 'contents') tag(c, 'more'); });
+    let past = leaf(s1, 'תורי עבר:');
+    while (past && past.parentElement !== wrap1 && !/כמות ביקורים|תורים מוזמנים/.test(tx(past.parentElement))) past = past.parentElement;
+    tag(past, 'more');
     // אזור המועד
     const jump = leaf(s2, 'קפיצה לתור הבא הפנוי');
     const wrap2 = [...s2.children].find(c => c.contains(f.time)); tag(wrap2, 'contents');
