@@ -20,16 +20,23 @@
     cur.style.marginLeft = (x - r.left) + 'px'; cur.style.marginTop = (y - r.top) + 'px';
   }
   const refit = () => { fit(); requestAnimationFrame(fit); [40, 150, 350].forEach(t => setTimeout(fit, t)); };
+  // אודורו ממחזרת את אותו תפריט בין תור פעיל לזמן פנוי, לכן מסמנים מחדש כל פעם שהשורות מתחלפות
+  function tagRows(menu) {
+    const sw = menu.querySelector(':scope > [data-ohm-sw]');
+    [...menu.children].forEach(row => {
+      if (row === sw) return;
+      const t = row.querySelector('p');
+      if (!t) { row.removeAttribute('data-ohm-row'); return row.setAttribute('data-ohm-sep', ''); }
+      row.removeAttribute('data-ohm-sep'); row.setAttribute('data-ohm-row', KIND[t.textContent.trim()] || 'gr');
+      if (row.firstElementChild !== t) row.firstElementChild.setAttribute('data-ohm-ic', '');
+    });
+    if (sw && menu.lastElementChild !== sw) menu.append(sw);
+  }
   function style(n) {
     if (!isMenu(n.textContent)) return;
     const p = [...n.querySelectorAll('p')].filter(e => KIND[e.textContent.trim()]); if (p.length < 3) return;
     const menu = p[0].parentElement.parentElement; if (!p.every(e => e.parentElement.parentElement === menu) || menu.hasAttribute('data-ohm')) return;
     menu.setAttribute('data-ohm', get());
-    [...menu.children].forEach(row => {
-      const t = row.querySelector('p'), k = t && KIND[t.textContent.trim()];
-      if (!t) return row.setAttribute('data-ohm-sep', '');
-      row.setAttribute('data-ohm-row', k || 'gr'); if (row.firstElementChild !== t) row.firstElementChild.setAttribute('data-ohm-ic', '');
-    });
     const sw = document.createElement('div'); sw.setAttribute('data-ohm-sw', '');
     [['a', 'עיצוב א'], ['c', 'עיצוב ג']].forEach(([v, s]) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.setAttribute('aria-pressed', String(get() === v));
@@ -37,8 +44,9 @@
       sw.append(b);
     });
     ['mousedown', 'mouseup', 'pointerdown', 'click'].forEach(ev => sw.addEventListener(ev, e => e.stopPropagation()));
-    menu.append(sw); cur = menu; refit();
+    menu.append(sw); cur = menu; tagRows(menu); refit();
   }
-  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.querySelector && n.querySelector('p')) style(n); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(ms => { if (cur && cur.isConnected && ms.some(m => cur.contains(m.target))) { tagRows(cur); fit(); }
+    for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.querySelector && n.querySelector('p')) style(n); }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
   document.addEventListener('contextmenu', e => { at = { x: e.clientX, y: e.clientY }; refit(); }, true);
 })();
