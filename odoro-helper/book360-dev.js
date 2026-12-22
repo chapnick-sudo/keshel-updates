@@ -144,7 +144,7 @@
     const o = e.isTrusted && e.target.closest && e.target.closest('[role=option]'), f = o && find(); if (!f) return;
     if (/^\d\d:\d\d$/.test(tx(o))) userPicked();
   }, true);
-  document.addEventListener('keydown', e => { if (!e.isTrusted || (e.key !== 'Enter' && e.key !== 'Tab')) return; const f = find(); if (f && e.target === f.time) userPicked(); }, true);
+  document.addEventListener('keydown', e => { if (!e.isTrusted || e.key !== 'Enter') return; const f = find(); if (f && e.target === f.time) userPicked(); }, true);
 
   // כפתור "תור חדש" של אודורו: סרגל פתוח (טקסט מלא) או מצומצם (רק +)
   const openBtn = () => document.querySelector('button[class*="buttonCalendar_newAppointment"], button[class*="buttonCalendar_plusLargeButton"]')
