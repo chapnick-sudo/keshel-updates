@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         תורגיל לטלפון
 // @namespace    https://github.com/chapnick-sudo/keshel-updates
-// @version      0.2.0
+// @version      0.3.0
 // @description  יומן אודורו 360 במסכים שמתאימים לטלפון: יומן, סטטוס, תזכורות וואטסאפ. לשימוש אישי.
 // @match        https://360.odoro.co.il/*
 // @run-at       document-start
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   if (window.__torgil) return; window.__torgil = 1;
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   if (Math.min(screen.width, screen.height) > 620) return; // טלפון בלבד
 
   const ROOT = 'https://360api.odoro.co.il/api', API = ROOT + '/calendar';
@@ -29,7 +29,7 @@
 
   // ---------- זיהוי היומן: לפי הבקשות שאודורו עצמה שולחת ----------
   let cals = LS.get('cals', []);
-  const learn = u => { const m = String(u).match(/[?&]cal(?:Ids?|endarIds?)=([\w%,-]+)/i); if (!m) return; const ids = decodeURIComponent(m[1]).split(',').filter(x => /^\d+$/.test(x)); if (ids.length && /daily-view|weekly|calendars/i.test(u) && ids.join() !== cals.join()) { cals = ids; LS.set('cals', cals); kick(); } };
+  const learn = u => { u = String(u); if (!/daily-view/i.test(u)) return; const m = u.match(/[?&]calIds=([^&]+)/i); if (!m) return; const ids = decodeURIComponent(m[1]).split(',').filter(x => /^[\w.-]{1,80}$/.test(x)); if (ids.length && ids.join() !== cals.join()) { cals = ids; LS.set('cals', cals); kick(); } };
   const of = window.fetch; window.fetch = function (i) { try { learn(i && i.url || i); } catch (_) {} return of.apply(this, arguments); };
   const oo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { try { learn(u); } catch (_) {} return oo.apply(this, arguments); };
   function learnFromPage() { // גיבוי: מתוך התורים שכבר מוצגים באתר
@@ -59,9 +59,17 @@
       name: [p.firstName, p.lastName].filter(Boolean).join(' ') || 'ללא שם', last: p.lastName || '', gov, phone, upd: a.lastUpdated || '', note: String(a.comments || a.comment || ''), real: !!(gov || phone) };
   }
   async function getDay(d) {
-    const out = {};
-    for (const c of cals) { const j = await call(`${API}/get-calendars-daily-view?calIds=${encodeURIComponent(c)}&date=${encodeURIComponent(d + 'T00:00:00')}`); if (!j || !j.calendarData) throw new Error('תשובה לא צפויה מאודורו.'); Object.values(j.calendarData).forEach(x => (x.appointments || []).forEach(a => { out[a.id] = model({ calId: c, ...a }); })); }
-    return Object.values(out).filter(r => r.date === d && r.time).sort((a, b) => a.start - b.start);
+    const out = {}, free = new Set();
+    for (const c of cals) {
+      const j = await call(`${API}/get-calendars-daily-view?calIds=${encodeURIComponent(c)}&date=${encodeURIComponent(d + 'T00:00:00')}`); if (!j || !j.calendarData) throw new Error('תשובה לא צפויה מאודורו.');
+      Object.values(j.calendarData).forEach(x => {
+        const mn = s => +String(s).slice(11, 13) * 60 + +String(s).slice(14, 16), A = (x.appointments || []).filter(a => String(a.dateTime || '').slice(0, 10) === d);
+        A.forEach(a => { out[a.id] = model({ calId: c, ...a }); });
+        // זמן פנוי = חלון קבלה שאף תור לא חופף אותו (אותה ספירה כמו "פנויים" של אודורו)
+        (x.freeSlots || []).forEach(f => { const s = mn(f.dateTime), e = s + (f.duration || 5); if (String(f.dateTime).slice(0, 10) === d && !A.some(a => mn(a.dateTime) < e && mn(a.dateTime) + (a.duration || 5) > s)) free.add(s); });
+      });
+    }
+    const rs = Object.values(out).filter(r => r.date === d && r.time).sort((a, b) => a.start - b.start); rs.free = [...free].sort((a, b) => a - b); return rs;
   }
 
   // ---------- שעות הגעה וכניסה, מתוך ההיסטוריה של אודורו ----------
@@ -134,6 +142,90 @@
   }
   function kick() { if (host) { boot(); load(true); } }
 
+  // ---------- הטפסים של אודורו עצמה (תור חדש, עריכה, כרטיס). השמירה והבדיקות נשארות שלה ----------
+  const native = (w => {
+    const D = () => w.document, wait = z => new Promise(r => setTimeout(r, z)), tx = e => (e && e.textContent || '').replace(/\s+/g, ' ').trim(), vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const until = async (f, t = 5000) => { const e = Date.now() + t; for (;;) { const v = f(); if (v) return v; if (Date.now() > e) return null; await wait(80); } };
+    const byText = (t, s = 'p,button,li,span,div') => [...D().querySelectorAll(s)].filter(e => tx(e) === t && vis(e) && !e.closest('.rbc-event')).pop();
+    const timeIn = () => [...D().querySelectorAll('input')].find(e => e.placeholder === 'שעה' && vis(e));
+    const form = () => { const t = timeIn(); if (!t) return null; let p = t; while (p && ![...p.querySelectorAll('button')].some(b => tx(b) === 'ביטול')) p = p.parentElement; const i = [...(p || D()).querySelectorAll('input')]; return { root: p, time: t, date: (i.find(x => /^\d\d\/\d\d\/\d{4}$/.test(x.value)) || {}).value || '' }; };
+    const card = () => byText('פרטי התור', 'button'), dialog = () => [...D().querySelectorAll('[role=dialog]')].some(vis);
+    const plus = () => [...D().querySelectorAll('button')].find(b => !tx(b) && b.querySelector('svg') && vis(b) && b.offsetWidth > 40 && b.offsetWidth < 70 && w.getComputedStyle(b).position === 'fixed');
+    const arrow = s => D().querySelector('[class*="svgArrow' + s + '"]');
+    const shown = () => { const a = arrow('Left'), m = a && tx(a.parentElement).match(/(\d\d)\/(\d\d)\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    const he = d => d.split('-').reverse().join('/');
+    async function goDay(d) {
+      if (!await until(shown, 8000)) return false;
+      for (let i = 0; i < 62 && shown() !== d; i++) { const was = shown(), b = arrow(was < d ? 'Left' : 'Right'); if (!b) return false; b.click(); if (!await until(() => shown() !== was, 3000)) return false; }
+      return shown() === d;
+    }
+    const put = (i, v) => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    async function setDate(d) {
+      const f = form(); if (!f) return false; if (f.date === he(d)) return true;
+      const i = [...f.root.querySelectorAll('input')].find(x => /^\d\d\/\d\d\/\d{4}$/.test(x.value)); if (!i) return false;
+      i.focus(); put(i, he(d)); i.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(120); i.blur(); await wait(500);
+      const g = form(); return !!g && g.date === he(d);
+    }
+    async function setTime(t) {
+      const f = form(); if (!f) return false; const i = f.time; i.focus(); i.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
+      put(i, t);
+      const o = await until(() => [...D().querySelectorAll('[role=option]')].find(e => tx(e) === t), 1500); if (o) o.click(); await wait(150);
+      const g = form(); if (g) g.time.blur(); return !!g && g.time.value === t;
+    }
+    let guardId = 0;
+    const byCard = async id => { w.location.hash = '#view=day'; await wait(80); w.location.hash = '#view=day&appointmentId=' + encodeURIComponent(id); return until(card, 5000); };
+    async function closeCard() { const c = card(); if (!c) return true; const b = [...D().querySelectorAll('button')].filter(vis).filter(x => x.compareDocumentPosition(c) & 4).pop(); if (b) b.click(); await until(() => !card(), 1500); await wait(150); return !card(); }
+    // חזרה ליומן של אודורו. אחרי ביטול עריכה היא נשארת לפעמים עם מסך ריק ברוחב טלפון, ופתיחה וסגירה של כרטיס מחזירה אותה
+    async function home(id) {
+      const f = form(); if (f) { guardId++; const b = [...f.root.querySelectorAll('button')].find(x => tx(x) === 'ביטול'); if (b) b.click(); await until(() => !form(), 2000); await wait(300); }
+      if (card()) await closeCard(); if (await until(plus, 700)) return true;
+      if (!id || !await byCard(id)) return false; await wait(300); await closeCard(); return !!await until(plus, 1500);
+    }
+    async function openNew(d, t, warn, id) {
+      if (!await home(id)) return 'stuck';
+      if (!await goDay(d)) return 'day'; await wait(300);
+      const b = await until(plus, 4000); if (!b) return 'stuck'; b.click();
+      const m = await until(() => byText('יצירת תור חדש'), 2500); if (!m) return 'stuck'; m.click();
+      if (!await until(form, 5000)) return 'stuck';
+      // אודורו זוכרת את המועד מהטופס הקודם, או ממלאת "תור פנוי הבא", ועלולה לדרוס באיחור: שומרים על המועד עד 20 שניות, אלא אם המשתמש משנה בעצמו
+      const my = ++guardId, end = Date.now() + 20000; let tries = 0, stop = false;
+      const user = e => { const f = e.isTrusted && form(); if (f && (e.target === f.time || (e.target.tagName === 'INPUT' && e.target.value === f.date) || (e.target.closest && e.target.closest('[role=option],[role=listbox],[role=dialog],[aria-label*="date" i],[aria-label*="תאריך"]')))) stop = true; };
+      for (const n of ['pointerdown', 'keydown']) D().addEventListener(n, user, true);
+      const good = () => { const f = form(); return f && f.date === he(d) && (!t || f.time.value === t); };
+      await wait(250); await setDate(d); if (t) await setTime(t);
+      (async () => {
+        while (Date.now() < end && my === guardId && !stop && form()) { if (!good() && tries++ < 5) { await setDate(d); if (t && !stop) await setTime(t); } await wait(150); }
+        for (const n of ['pointerdown', 'keydown']) D().removeEventListener(n, user, true);
+        if (form() && !stop && my === guardId && !good()) warn('המועד ' + he(d) + (t ? ' ' + t : '') + ' לא נקלט. יש לבחור אותו ידנית.');
+      })();
+      return 'ok';
+    }
+    async function openCard(id, d, edit) {
+      if (!await goDay(d)) return 'day'; await wait(300);
+      if (card()) await closeCard();
+      if (!await byCard(id)) return 'stuck'; await wait(250);
+      if (edit) { const b = await until(() => byText('עריכת תור'), 3000); if (!b) return 'stuck'; b.click(); if (!await until(form, 5000)) return 'stuck'; }
+      return 'ok';
+    }
+    return { openNew, openCard, home, closeCard, goDay, shown, form, card, dialog, plus, busy: () => !!(form() || card() || dialog()), stop: () => { guardId++; } };
+  })(window);
+
+  // פותחים את הטופס של אודורו מאחורי המסך שלנו, מציגים אותו כשהוא מוכן, וחוזרים לבד כשהוא נסגר
+  let watchT = 0;
+  async function openNative(job) {
+    if (S.opening) return; S.opening = true; closeSheet(); cover('open'); render(); let r = 'stuck';
+    try { r = job.kind === 'new' ? await native.openNew(job.date, job.time, notice, job.id) : await native.openCard(job.id, job.date, job.kind === 'edit'); } catch (_) {}
+    S.opening = false;
+    if (r !== 'ok') { // ניסיון שני אחרי טעינה מחדש של האתר
+      if (!job.again) { try { sessionStorage.setItem('torgil-job', JSON.stringify({ ...job, again: 1 })); } catch (_) {} location.hash = '#view=day'; location.reload(); return; }
+      cover(true); render(); ask('הטופס של אודורו לא נפתח', 'אפשר לנסות שוב, או לפתוח אותו באתר הרגיל.', 'סגירה'); return;
+    }
+    show(false, true); clearInterval(watchT); let idle = 0;
+    watchT = setInterval(() => { if (S.on) { clearInterval(watchT); return; } idle = native.busy() ? 0 : idle + 1; if (idle >= 4) { clearInterval(watchT); show(true); } }, 300);
+  }
+  function resumeJob() { let j = null; try { j = JSON.parse(sessionStorage.getItem('torgil-job')); sessionStorage.removeItem('torgil-job'); } catch (_) {} if (j) { S.day = j.date; openNative(j); } }
+  const anyId = () => (S.rows.find(r => r.real) || {}).id;
+
   // ---------- תצוגה ----------
   const h = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) { if (v == null || v === false) continue; if (n === 'on') e.addEventListener('click', v); else if (n === 'class') e.className = v; else e.setAttribute(n, v === true ? '' : v); } k.flat(9).forEach(x => x != null && x !== false && x !== '' && e.append(x)); if (t === 'button') e.type = 'button'; return e; };
   const NS = 'http://www.w3.org/2000/svg';
@@ -164,6 +256,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}butto
 .foot{padding:7px 10px;background:#eef3f8;display:grid}.msg{padding:28px 22px;text-align:center;color:#3b4e62}.msg .btn{margin-top:14px}
 .err{background:#fdeeee;color:#8f1f19;padding:6px 10px;font-size:12.5px;font-weight:700}
 .back{position:absolute;inset:0;background:rgba(15,30,48,.45);display:flex;flex-direction:column;justify-content:flex-end}.sheet{background:#eef3f8;border-radius:16px 16px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;max-height:88%;overflow:auto}.sheet h2{margin:0;font-size:18px;line-height:24px}.sheet p{margin:0;font-size:13.5px;color:#3b4e62}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sel{user-select:all;-webkit-user-select:all}
+.free{background:#eaf3fc;padding:3px 8px;gap:8px}.fl{width:28px;font-size:12px;color:#1f5f96;font-weight:700;flex:none}.chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}.chip{border:1px solid #9cc3e6;background:#fff;color:#1f5f96;border-radius:7px;min-height:32px;min-width:52px;padding:0 6px;font-size:13px;font-weight:700}
+.plus{position:absolute;left:14px;bottom:calc(60px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:0;background:#1d4f8c;color:#fff;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3)}.main{padding-bottom:0}.main::after{content:"";display:block;height:62px}
 .toast{position:absolute;inset-inline:12px;bottom:calc(54px + env(safe-area-inset-bottom));background:#1b2a3a;color:#fff;border-radius:10px;padding:6px 14px;display:flex;align-items:center;gap:10px;min-height:42px}.toast span{flex:1}.toast button{border:0;background:none;color:#ffc451;font-weight:700;min-height:40px;padding:0 6px}
 .menu{padding:14px;display:grid;gap:10px}.menu .btn{display:flex;align-items:center;gap:10px;min-height:44px;text-align:right}.menu p{margin:4px 2px;font-size:13px;color:#52667b}
 input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-radius:10px;padding:0 12px;background:#fff;width:100%;color:inherit;margin-top:10px}`;
@@ -184,10 +278,13 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
       if (isT && (q.wait.length || q.cur.length)) { const x = q.wait[0];
         out.push(h('div', { class: 'q' }, h('div', {}, q.cur.length ? h('small', {}, 'בחדר: ' + q.cur.map(c => c.r.name).join(' + ') + ' · ' + mins(Math.min(...q.cur.map(c => c.t))) + " דק'") : '', h('b', {}, x ? 'הבא: ' + x.r.name : 'אין ממתינים')), x ? h('button', { class: 'btn go', on: () => { if (Date.now() - lastGo < 700) return; lastGo = Date.now(); setStatus(x.r, 2); } }, 'נכנס') : '')); }
     }
-    const list = [], n = nowMin(); let line = !isT || !rs.length || n < rs[0].start - 60 || n > rs[rs.length - 1].start + 30;
+    const list = [], n = nowMin(), fr = (rs.free || []).filter(f => d > today() || (isT && f >= n - 5)); let fi = 0;
+    const putFree = lim => { let run = []; while (fi < fr.length && fr[fi] < lim) run.push(fr[fi++]); if (run.length) list.push(h('div', { class: 'row free' }, h('span', { class: 'fl' }, 'פנוי'), h('div', { class: 'chips' }, run.map(f => h('button', { class: 'chip', 'aria-label': 'תור חדש ב-' + hhmm(f), on: () => openNative({ kind: 'new', date: d, time: hhmm(f), id: anyId() }) }, hhmm(f)))))); };
+    let line = !isT || !rs.length || n < rs[0].start - 60 || n > rs[rs.length - 1].start + 30;
     rs.forEach((r, i) => {
+      putFree(r.start);
       if (!line && r.start > n) { list.push(h('div', { class: 'now' })); line = true; }
-      if (i && r.start - rs[i - 1].start >= 60) list.push(h('div', { class: 'gapr' }, 'הפסקה'));
+      if (i && r.start - rs[i - 1].start >= 60 && !fr.some(f => f > rs[i - 1].start && f < r.start)) list.push(h('div', { class: 'gapr' }, 'הפסקה'));
       if (!r.real) { list.push(h('div', { class: 'row' }, h('span', { class: 't' }, r.time), h('span', { style: 'color:#52667b' }, 'חסום'))); return; }
       const w = isT && r.st === '1' && !r.tel ? waitText(r) : null, late = isT && r.st === '0' && !r.tel && n - r.start > 4 && n - r.start <= 180 ? n - r.start : 0;
       list.push(h('div', { class: 'row s' + r.st + (r.tel ? ' tl' : ''), 'data-id': r.id }, h('span', { class: 't' }, r.time),
@@ -195,6 +292,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
         h('button', { class: 'nm', on: () => { S.sheet = r.id; drawSheet(); } }, ord[r.id] ? h('span', { class: 'ord' }, String(ord[r.id])) : '', h('b', {}, r.name),
           w != null ? h('span', { class: 'pill ' + (w >= 20 ? 'hot' : 'w') }, w + "'") : '', late ? h('span', { class: 'pill tx', style: 'color:#a3231c' }, 'מאחר ' + late + "'") : '', r.tel ? h('span', { class: 'pill tx' }, 'טל׳') : '')));
     });
+    putFree(1e9);
     return [out, list];
   }
   let lastGo = 0;
@@ -212,7 +310,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     }
     return { body, foot: no.length && S.loadedDay === S.rday ? h('div', { class: 'foot' }, h('button', { class: 'btn go', disabled: !sel.length || S.sending, on: () => resend(sel) }, S.sending ? 'שולח…' : sel.length ? 'וואטסאפ חוזר ל-' + sel.length : 'לא נבחרו מטופלים')) : '' };
   }
-  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('b', {}, 'גודל התצוגה'), seg(SIZES, String(LS.get('size', '1')), k => { LS.set('size', k); styleEl.textContent = sized(); render(); }), h('p', {}, 'תור חדש, עריכה והודעות עדיין נעשים באתר הרגיל. כפתור "תורגיל" שם מחזיר לכאן.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
+  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('b', {}, 'גודל התצוגה'), seg(SIZES, String(LS.get('size', '1')), k => { LS.set('size', k); styleEl.textContent = sized(); render(); }), h('p', {}, 'תור חדש ועריכה נפתחים בטופס של אודורו, וחוזרים לכאן כשהוא נסגר. הודעות עדיין נשלחות מהמחשב.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
 
   function render() {
     if (!app || !S.on) return;
@@ -224,7 +322,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     if (S.tab === 'more') body = moreView();
     else if (!cals.length) body = h('div', { class: 'msg' }, waited ? 'לא זיהיתי את היומן. פתח פעם אחת את היומן באתר הרגיל, ואז חזור לכאן.' : 'מזהה את היומן…', waited ? h('div', {}, h('button', { class: 'btn', on: () => show(false) }, 'לאתר הרגיל')) : '');
     else if (!ready && S.err) body = h('div', { class: 'msg' }, S.err, h('div', {}, h('button', { class: 'btn', on: () => load(true) }, 'לנסות שוב'), ' ', h('button', { class: 'btn', on: () => show(false) }, 'לאתר הרגיל')));
-    else if (S.tab === 'cal') { if (!ready) body = h('div', { class: 'msg' }, 'טוען…'); else if (!S.rows.length) body = h('div', { class: 'msg' }, 'אין תורים ביום הזה.'); else [head, body] = calView(); }
+    else if (S.tab === 'cal') { if (!ready) body = h('div', { class: 'msg' }, 'טוען…'); else if (!S.rows.length && !(S.rows.free || []).length) body = h('div', { class: 'msg' }, 'אין תורים ביום הזה.'); else [head, body] = calView(); }
     else body = [rem.body, ready ? (S.rows.length ? '' : h('div', { class: 'msg' }, 'אין תורים ביום הזה.')) : h('div', { class: 'msg' }, 'טוען…')];
     const stale = ready && S.err && S.tab !== 'more' ? h('div', { class: 'err', role: 'status' }, S.err + ' מוצג מצב מ-' + hhmm(minOf(S.at)) + '.') : '';
     const main = h('div', { class: 'main' }, body);
@@ -232,6 +330,8 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     app.replaceChildren(...[top, stale, head, main, rem ? rem.foot : '', h('div', { class: 'tabs' }, tab('cal', 'יומן', I.cal), tab('rem', 'תזכורות', I.bell), tab('more', 'עוד', I.more))].flat(9).filter(Boolean));
     if (same) main.scrollTop = y;
     if (S.tab === 'cal' && ready && S.scroll && S.rows.length) { S.scroll = false; const x = main.querySelector('.now'); if (x) main.scrollTop = Math.max(0, x.offsetTop - main.offsetTop - main.clientHeight / 2); }
+    if (S.tab === 'cal' && ready && S.day >= today() && !S.opening) app.append(h('button', { class: 'plus', 'aria-label': 'תור חדש', on: () => openNative({ kind: 'new', date: S.day, time: null, id: anyId() }) }, ico('M12 5v14M5 12h14', 26)));
+    if (S.opening) app.append(h('div', { class: 'back', 'data-dlg': true, style: 'align-items:center;justify-content:center' }, h('div', { class: 'sheet', role: 'status', style: 'border-radius:14px' }, 'פותח את הטופס של אודורו…')));
     if (toastEl) app.append(toastEl); if (S.sheet) drawSheet(); if (dlg) app.append(dlg);
   }
   const go = n => { S.day = addDays(S.day, n); S.scroll = true; load(true); render(); };
@@ -242,7 +342,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     const e = h('div', { class: 'back', on: ev => { if (ev.target === e) closeSheet(); } }, h('div', { class: 'sheet', role: 'dialog', 'aria-label': r.name }, h('h2', {}, r.name), h('p', {}, r.time + ' · ' + dayName(r.date) + ' · ' + (r.tel ? 'טלפוני' : 'פיזי')),
       h('p', {}, r.gov ? ['ת"ז ', h('span', { class: 'sel', dir: 'ltr' }, r.gov)] : 'ללא ת"ז', r.phone ? [' · ', h('span', { class: 'sel', dir: 'ltr' }, r.phone)] : ''), r.note ? h('p', {}, 'הערה: ' + r.note) : '',
       seg(st, r.st, k => setStatus(r, k)), h('p', {}, 'תזכורת: ' + (r.cf === CF.OK ? 'המטופל אישר' : r.cf === CF.SENT ? 'נשלחה, עוד לא אישר' : 'לא נשלחה') + (sentN(r) ? ' · נשלחה שוב מהטלפון' : '')),
-      h('div', { class: 'two' }, h('button', { class: 'btn', disabled: !canSend(r) || S.sending, on: () => resend([r]) }, 'תזכורת חוזרת'), h('button', { class: 'btn', on: () => { closeSheet(); show(false); } }, 'עריכה באתר')), h('button', { class: 'btn', on: closeSheet }, 'סגירה')));
+      h('div', { class: 'two' }, h('button', { class: 'btn', disabled: !canSend(r) || S.sending, on: () => resend([r]) }, 'תזכורת חוזרת'), h('button', { class: 'btn go', on: () => openNative({ kind: 'edit', id: r.id, date: r.date }) }, 'עריכת תור')), h('button', { class: 'btn', on: () => openNative({ kind: 'card', id: r.id, date: r.date }) }, 'כרטיס מלא: ביטול תור, היסטוריה, פרטי מטופל'), h('button', { class: 'btn', on: closeSheet }, 'סגירה')));
     old ? old.replaceWith(e) : app.append(e);
   }
   let toastEl = null, toastT = 0;
@@ -252,8 +352,11 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
   // ---------- הצגה והסתרה ----------
   function viewport(on) { let m = document.querySelector('meta[name=viewport]'); if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.append(m); } if (vp0 === null) vp0 = m.content; m.content = on ? 'width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover' : vp0; }
   // האתר ממשיך לפעול מתחת, אבל מוסתר ולא יכול להרחיב את המסך
-  function cover(on) { let s = document.getElementById('torgil-cover'); if (on && !s) { s = document.createElement('style'); s.id = 'torgil-cover'; s.textContent = 'html,body{-moz-text-size-adjust:none!important;text-size-adjust:none!important;overflow:hidden!important;width:100vw!important;min-width:0!important;max-width:100vw!important;margin:0!important}body>*:not([data-torgil]){visibility:hidden!important;max-width:100vw!important;overflow:hidden!important;min-width:0!important}'; document.head.append(s); } else if (!on && s) s.remove(); }
-  function show(on) { S.on = on; if (!host) return; app.style.display = on ? '' : 'none'; fab.style.display = on ? 'none' : ''; viewport(on); cover(on); if (on) { load(true); render(); } }
+  const COVER = 'html,body{-moz-text-size-adjust:none!important;text-size-adjust:none!important;overflow:hidden!important;width:100vw!important;min-width:0!important;max-width:100vw!important;margin:0!important}body>*:not([data-torgil]){max-width:100vw!important;overflow:hidden!important;min-width:0!important}';
+  function cover(on) { let s = document.getElementById('torgil-cover'); if (!on) { if (s) s.remove(); return; } if (!s) { s = document.createElement('style'); s.id = 'torgil-cover'; document.head.append(s); } s.textContent = COVER + (on === 'open' ? '' : 'body>*:not([data-torgil]){visibility:hidden!important}'); }
+  let noteEl = null; // הודעה מעל הטופס של אודורו
+  function notice(t) { if (noteEl) noteEl.remove(); if (!host) return; noteEl = h('button', { style: 'position:fixed;top:60px;right:10px;left:10px;z-index:2147483000;background:#8a4b00;color:#fff;border:0;border-radius:10px;padding:12px;font:700 15px Heebo,Roboto,Arial,sans-serif;direction:rtl', on: () => { noteEl.remove(); noteEl = null; } }, t); host.shadowRoot.append(noteEl); }
+  function show(on, form) { S.on = on; if (!host) return; fab.textContent = form ? 'ליומן' : 'תורגיל'; if (on && noteEl) { noteEl.remove(); noteEl = null; } app.style.display = on ? '' : 'none'; fab.style.display = on ? 'none' : ''; viewport(on); cover(on); if (on) { load(true); render(); } }
   const allowed = () => !!token() && !/^\/(signin|login|forgot|reset)/i.test(location.pathname);
   let waited = false;
   function boot() {
@@ -261,8 +364,8 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     if (!allowed()) { if (host) { host.remove(); host = app = fab = null; dlg = toastEl = null; S.sheet = null; S.rows = []; S.loadedDay = ''; cover(false); viewport(false); } return; }
     if (host) { if (!host.isConnected) document.body.append(host); return; }
     host = document.createElement('div'); host.setAttribute('data-torgil', ''); const sh = host.attachShadow({ mode: 'open' }); app = h('div', { class: 'app' });
-    fab = h('button', { style: 'position:fixed;bottom:18px;left:14px;z-index:2147483000;background:#1d4f8c;color:#fff;border:2px solid #fff;border-radius:26px;height:52px;padding:0 20px;font:700 17px Heebo,Roboto,Arial,sans-serif', on: () => show(true) }, 'תורגיל');
-    styleEl = h('style', {}, sized()); sh.append(styleEl, app, fab); document.body.append(host); show(S.on); setTimeout(() => { waited = true; learnFromPage(); render(); }, 8000);
+    fab = h('button', { style: 'position:fixed;top:8px;left:196px;z-index:2147483000;background:#1d4f8c;color:#fff;border:2px solid #fff;border-radius:20px;height:40px;padding:0 13px;font:700 14px Heebo,Roboto,Arial,sans-serif', on: () => { native.stop(); show(true); } }, 'תורגיל');
+    styleEl = h('style', {}, sized()); sh.append(styleEl, app, fab); document.body.append(host); show(S.on); if (sessionStorage.getItem('torgil-job')) setTimeout(resumeJob, 1500); setTimeout(() => { waited = true; learnFromPage(); render(); }, 8000);
   }
   const start = () => { boot(); setInterval(() => { boot(); if (!cals.length) learnFromPage(); }, 1000); setInterval(() => load(), 15000); setInterval(() => { if (!dlg) render(); }, 30000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.day < today() && Date.now() - S.at > 3600000) S.day = today(); load(true); } }); };
   try { const lim = addDays(today(), -14); Object.keys(localStorage).forEach(k => { const m = k.match(/^torgil-sent-(.+)$/); if (m && m[1] < lim) localStorage.removeItem(k); }); } catch (_) {}
