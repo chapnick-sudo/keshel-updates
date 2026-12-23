@@ -28,7 +28,16 @@ window.__tn=(w => {
       const g = form(); if (g) g.time.blur(); return !!g && g.time.value === t;
     }
     let guardId = 0;
-    async function openNew(d, t, warn) {
+    const byCard = async id => { w.location.hash = '#view=day'; await wait(80); w.location.hash = '#view=day&appointmentId=' + encodeURIComponent(id); return until(card, 5000); };
+    async function closeCard() { const c = card(); if (!c) return true; const b = [...D().querySelectorAll('button')].filter(vis).filter(x => x.compareDocumentPosition(c) & 4).pop(); if (b) b.click(); await until(() => !card(), 1500); await wait(150); return !card(); }
+    // חזרה ליומן של אודורו. אחרי ביטול עריכה היא נשארת לפעמים עם מסך ריק ברוחב טלפון, ופתיחה וסגירה של כרטיס מחזירה אותה
+    async function home(id) {
+      const f = form(); if (f) { guardId++; const b = [...f.root.querySelectorAll('button')].find(x => tx(x) === 'ביטול'); if (b) b.click(); await until(() => !form(), 2000); await wait(300); }
+      if (card()) await closeCard(); if (await until(plus, 700)) return true;
+      if (!id || !await byCard(id)) return false; await wait(300); await closeCard(); return !!await until(plus, 1500);
+    }
+    async function openNew(d, t, warn, id) {
+      if (!await home(id)) return 'stuck';
       if (!await goDay(d)) return 'day'; await wait(300);
       const b = await until(plus, 4000); if (!b) return 'stuck'; b.click();
       const m = await until(() => byText('יצירת תור חדש'), 2500); if (!m) return 'stuck'; m.click();
@@ -48,10 +57,10 @@ window.__tn=(w => {
     }
     async function openCard(id, d, edit) {
       if (!await goDay(d)) return 'day'; await wait(300);
-      w.location.hash = '#view=day'; await wait(60); w.location.hash = '#view=day&appointmentId=' + encodeURIComponent(id);
-      if (!await until(card, 5000)) return 'stuck';
+      if (card()) await closeCard();
+      if (!await byCard(id)) return 'stuck'; await wait(250);
       if (edit) { const b = await until(() => byText('עריכת תור'), 3000); if (!b) return 'stuck'; b.click(); if (!await until(form, 5000)) return 'stuck'; }
       return 'ok';
     }
-    return { openNew, openCard, goDay, shown, form, card, dialog, plus, busy: () => !!(form() || card() || dialog()), stop: () => { guardId++; } };
+    return { openNew, openCard, home, closeCard, goDay, shown, form, card, dialog, plus, busy: () => !!(form() || card() || dialog()), stop: () => { guardId++; } };
   });
