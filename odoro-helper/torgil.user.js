@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         תורגיל לטלפון
 // @namespace    https://github.com/chapnick-sudo/keshel-updates
-// @version      0.1.0
+// @version      0.2.0
 // @description  יומן אודורו 360 במסכים שמתאימים לטלפון: יומן, סטטוס, תזכורות וואטסאפ. לשימוש אישי.
 // @match        https://360.odoro.co.il/*
 // @run-at       document-start
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   if (window.__torgil) return; window.__torgil = 1;
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   if (Math.min(screen.width, screen.height) > 620) return; // טלפון בלבד
 
   const ROOT = 'https://360api.odoro.co.il/api', API = ROOT + '/calendar';
@@ -137,36 +137,40 @@
   // ---------- תצוגה ----------
   const h = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) { if (v == null || v === false) continue; if (n === 'on') e.addEventListener('click', v); else if (n === 'class') e.className = v; else e.setAttribute(n, v === true ? '' : v); } k.flat(9).forEach(x => x != null && x !== false && x !== '' && e.append(x)); if (t === 'button') e.type = 'button'; return e; };
   const NS = 'http://www.w3.org/2000/svg';
-  const ico = (d, w = 24) => { const s = document.createElementNS(NS, 'svg'); [['viewBox', '0 0 24 24'], ['width', w], ['height', w], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']].forEach(([k, v]) => s.setAttribute(k, v)); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); return s; };
-  const I = { cal: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 3v4M15 3v4', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', more: 'M5 12h.01M12 12h.01M19 12h.01', right: 'M9 5l7 7-7 7', left: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', ok: 'M5 12l5 5 9-10', clock: 'M12 7v5l3 2', re: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' };
+  const ico = (d, w = 20) => { const s = document.createElementNS(NS, 'svg'); [['viewBox', '0 0 24 24'], ['width', w], ['height', w], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']].forEach(([k, v]) => s.setAttribute(k, v)); const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); return s; };
+  const I = { cal: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 3v4M15 3v4', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', more: 'M5 12h.01M12 12h.01M19 12h.01', right: 'M9 5l7 7-7 7', left: 'M15 5l-7 7 7 7', x: 'M6 6l12 12M18 6L6 18', ok: 'M5 12l5 5 9-10', clock: 'M12 4v8l5 3', re: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' };
   const CSS = `:host{all:initial}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-.app{position:fixed;inset:0;z-index:2147483000;background:#eef3f8;color:#1b2a3a;font:17px/1.4 Heebo,Roboto,Arial,sans-serif;display:flex;flex-direction:column;direction:rtl}
+.app{position:fixed;inset:0;z-index:2147483000;background:#eef3f8;color:#1b2a3a;-moz-text-size-adjust:none;-webkit-text-size-adjust:none;text-size-adjust:none;font:14px/1.35 Heebo,Roboto,Arial,sans-serif;display:flex;flex-direction:column;direction:rtl}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible{outline:3px solid #7fb2ea;outline-offset:1px}
-.top{background:#1d4f8c;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:8px;min-height:60px}.top h1{margin:0;font-size:21px;line-height:28px;font-weight:700;flex:1;text-align:center}
-.ib{width:44px;height:44px;border:0;border-radius:10px;background:#2c63a6;color:#fff;display:grid;place-items:center;padding:0;flex:none}
+.top{background:#1d4f8c;color:#fff;padding:calc(4px + env(safe-area-inset-top)) 8px 4px;display:flex;align-items:center;gap:8px;min-height:46px}.top h1{margin:0;font-size:16px;line-height:22px;font-weight:700;flex:1;text-align:center}
+.ib{width:44px;height:38px;border:0;border-radius:10px;background:#2c63a6;color:#fff;display:grid;place-items:center;padding:0;flex:none}
 .main{flex:1;overflow-y:auto;overscroll-behavior:contain}
-.strip{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;font-size:14px;white-space:nowrap}.seg{flex:1;display:flex;gap:2px;height:10px;min-width:0}.seg i{flex:1;border-radius:2px;background:#d5dfe9}.seg .s1{background:#f0a81c}.seg .s2{background:#2f9e5b}.seg .s3{background:#d9837d}.seg .tl{background:#ffc58a}
+.strip{display:flex;align-items:center;gap:10px;padding:5px 10px;background:#fff;font-size:12px;white-space:nowrap}.seg{flex:1;display:flex;gap:2px;height:8px;min-width:0}.seg i{flex:1;border-radius:2px;background:#d5dfe9}.seg .s1{background:#f0a81c}.seg .s2{background:#2f9e5b}.seg .s3{background:#d9837d}.seg .tl{background:#ffc58a}
 .late{color:#8a4b00;font-weight:700}.ontime{color:#1b6a3c;font-weight:700}
-.q{display:flex;align-items:center;gap:12px;padding:9px 14px;background:#e3effb;border-block:1px solid #b9d6f0}.q>div{flex:1;min-width:0}.q small{display:block;font-size:14px;color:#3b4e62}.q b{display:block;font-size:20px;line-height:27px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btn{min-height:48px;border-radius:10px;border:1.5px solid #9fb0c3;background:#fff;font-weight:700;padding:0 18px}.go{background:#23804a;border-color:#23804a;color:#fff}.btn:disabled{opacity:.5}
-.row{display:flex;align-items:center;min-height:56px;background:#fff;border-bottom:1px solid #e3e9f0;padding-inline-start:12px}.row.s1{background:#fff8e8}.row.s2{background:#eaf6ee}.row.s3{background:#fdeeee}.row.tl{background:#ffe6c7}.row.tl.s2{background:#eaf6ee}
-.t{width:46px;color:#52667b;font-size:15px;flex:none}.dotb{width:52px;height:56px;border:0;background:none;display:grid;place-items:center;padding:0;flex:none}
-.dot{width:30px;height:30px;border-radius:50%;border:2.5px solid #8a98a9;background:#fff;display:grid;place-items:center;color:#fff}.s1>.dotb .dot{background:#f0a81c;border-color:#f0a81c;color:#3d2a00}.s2>.dotb .dot{background:#2f9e5b;border-color:#2f9e5b}.s3>.dotb .dot{background:#c93a31;border-color:#c93a31}
-.nm{flex:1;min-width:0;min-height:56px;border:0;background:none;display:flex;align-items:center;gap:8px;text-align:right;padding:0 4px 0 12px}.nm b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s3 .nm b{text-decoration:line-through;color:#8f3a35}
-.pill{border-radius:12px;padding:1px 9px;font-size:14px;font-weight:700;white-space:nowrap;flex:none}.w{border:1.5px solid #f0a81c;color:#7a5200;background:#fff}.hot{background:#c93a31;color:#fff}.pk{background:#fdeeee;color:#a3231c}.tx{color:#8a4b00;padding:0}.bl{background:#e3effb;color:#1d4f8c}.gr{background:#dfe6ee;color:#3b4e62}.ord{width:24px;height:24px;border-radius:6px;background:#d5e0ec;font-size:14px;font-weight:700;display:grid;place-items:center;flex:none}
+.q{display:flex;align-items:center;gap:10px;padding:5px 10px;background:#e3effb;border-block:1px solid #b9d6f0}.q>div{flex:1;min-width:0}.q small{display:block;font-size:12px;color:#3b4e62}.q b{display:block;font-size:15px;line-height:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{min-height:40px;border-radius:8px;border:1.5px solid #9fb0c3;background:#fff;font-weight:700;padding:0 16px}.go{background:#23804a;border-color:#23804a;color:#fff}.btn:disabled{opacity:.5}
+.row{display:flex;align-items:center;min-height:38px;background:#fff;border-bottom:1px solid #e3e9f0;padding-inline-start:8px}.row.s1{background:#fff8e8}.row.s2{background:#eaf6ee}.row.s3{background:#fdeeee}.row.tl{background:#ffe6c7}.row.tl.s2{background:#eaf6ee}
+.t{width:36px;color:#52667b;font-size:12.5px;flex:none}.dotb{width:40px;height:38px;border:0;background:none;display:grid;place-items:center;padding:0;flex:none}
+.dot{width:21px;height:21px;border-radius:50%;border:2px solid #8a98a9;background:#fff;display:grid;place-items:center;color:#fff}.s1>.dotb .dot{background:#f0a81c;border-color:#f0a81c;color:#3d2a00}.s2>.dotb .dot{background:#2f9e5b;border-color:#2f9e5b}.s3>.dotb .dot{background:#c93a31;border-color:#c93a31}
+.nm{flex:1;min-width:0;min-height:38px;border:0;background:none;display:flex;align-items:center;gap:6px;text-align:right;padding:0 2px 0 8px}.nm b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s3 .nm b{text-decoration:line-through;color:#8f3a35}
+.pill{border-radius:9px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.w{border:1.5px solid #f0a81c;color:#7a5200;background:#fff}.hot{background:#c93a31;color:#fff}.pk{background:#fdeeee;color:#a3231c}.tx{color:#8a4b00;padding:0}.bl{background:#e3effb;color:#1d4f8c}.gr{background:#dfe6ee;color:#3b4e62}.ord{width:18px;height:18px;border-radius:5px;background:#d5e0ec;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
 .now{height:3px;background:#e8590c;margin-top:-2px;position:relative}
-.gapr{padding:6px 14px;font-size:14px;color:#52667b;background:#e6edf4;text-align:center}
-.tabs{background:#fff;border-top:1px solid #d5dee9;display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}.tabs button{border:0;background:none;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:#52667b}.tabs .on{color:#1d4f8c;font-weight:700}
-.sg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid #9fb0c3;border-radius:10px;overflow:hidden}.sg button{min-height:48px;border:0;background:#fff;font-weight:700;font-size:16px;padding:0}.sg [aria-pressed=true]{background:#1d4f8c;color:#fff}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;text-align:center;padding:4px 0 10px;border-bottom:1px solid #d5dee9;font-size:15px;color:#52667b}.nums b{display:block;font-size:26px;line-height:32px;font-weight:800;color:#1b2a3a}
-.hd{display:flex;align-items:center;padding:4px 14px;font-weight:700;font-size:16px;min-height:48px}.hd span{flex:1}.lnk{border:0;background:none;color:#1d4f8c;font-weight:700;min-height:44px;padding:0 4px}
-.ck{width:100%;border:0;border-bottom:1px solid #e3e9f0;text-align:right;gap:10px;padding:0 14px}.ck .bx{width:26px;height:26px;border-radius:6px;border:2px solid #8a98a9;display:grid;place-items:center;color:#fff;flex:none}.ck[aria-pressed=true] .bx{background:#1d4f8c;border-color:#1d4f8c}.ck:disabled{opacity:1}.ck:disabled .bx{visibility:hidden}.ck b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.foot{padding:10px 14px;background:#eef3f8;display:grid}.msg{padding:28px 22px;text-align:center;color:#3b4e62}.msg .btn{margin-top:14px}
-.err{background:#fdeeee;color:#8f1f19;padding:9px 14px;font-size:15px;font-weight:700}
-.back{position:absolute;inset:0;background:rgba(15,30,48,.45);display:flex;flex-direction:column;justify-content:flex-end}.sheet{background:#eef3f8;border-radius:16px 16px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:88%;overflow:auto}.sheet h2{margin:0;font-size:23px;line-height:30px}.sheet p{margin:0;font-size:16px;color:#3b4e62}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sel{user-select:all;-webkit-user-select:all}
-.toast{position:absolute;inset-inline:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#1b2a3a;color:#fff;border-radius:10px;padding:6px 14px;display:flex;align-items:center;gap:10px;min-height:52px}.toast span{flex:1}.toast button{border:0;background:none;color:#ffc451;font-weight:700;min-height:44px;padding:0 6px}
-.menu{padding:14px;display:grid;gap:10px}.menu .btn{display:flex;align-items:center;gap:12px;min-height:56px;text-align:right}.menu p{margin:6px 2px;font-size:15px;color:#52667b}
-input[type=date]{font:inherit;min-height:48px;border:1px solid #9fb0c3;border-radius:10px;padding:0 12px;background:#fff;width:100%;color:inherit;margin-top:10px}`;
+.gapr{padding:2px 10px;font-size:12px;color:#52667b;background:#e6edf4;text-align:center}
+.tabs{background:#fff;border-top:1px solid #d5dee9;display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}.tabs button{border:0;background:none;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;color:#52667b}.tabs .on{color:#1d4f8c;font-weight:700}
+.sg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid #9fb0c3;border-radius:10px;overflow:hidden}.sg button{min-height:38px;border:0;background:#fff;font-weight:700;font-size:13.5px;padding:0}.sg [aria-pressed=true]{background:#1d4f8c;color:#fff}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;text-align:center;padding:2px 0 6px;border-bottom:1px solid #d5dee9;font-size:12.5px;color:#52667b}.nums b{display:block;font-size:19px;line-height:23px;font-weight:800;color:#1b2a3a}
+.hd{display:flex;align-items:center;padding:0 10px;font-weight:700;font-size:13.5px;min-height:38px}.hd span{flex:1}.lnk{border:0;background:none;color:#1d4f8c;font-weight:700;min-height:38px;padding:0 4px}
+.ck{width:100%;border:0;border-bottom:1px solid #e3e9f0;text-align:right;gap:8px;padding:0 10px}.ck .bx{width:20px;height:20px;border-radius:6px;border:2px solid #8a98a9;display:grid;place-items:center;color:#fff;flex:none}.ck[aria-pressed=true] .bx{background:#1d4f8c;border-color:#1d4f8c}.ck:disabled{opacity:1}.ck:disabled .bx{visibility:hidden}.ck b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{padding:7px 10px;background:#eef3f8;display:grid}.msg{padding:28px 22px;text-align:center;color:#3b4e62}.msg .btn{margin-top:14px}
+.err{background:#fdeeee;color:#8f1f19;padding:6px 10px;font-size:12.5px;font-weight:700}
+.back{position:absolute;inset:0;background:rgba(15,30,48,.45);display:flex;flex-direction:column;justify-content:flex-end}.sheet{background:#eef3f8;border-radius:16px 16px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;max-height:88%;overflow:auto}.sheet h2{margin:0;font-size:18px;line-height:24px}.sheet p{margin:0;font-size:13.5px;color:#3b4e62}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sel{user-select:all;-webkit-user-select:all}
+.toast{position:absolute;inset-inline:12px;bottom:calc(54px + env(safe-area-inset-bottom));background:#1b2a3a;color:#fff;border-radius:10px;padding:6px 14px;display:flex;align-items:center;gap:10px;min-height:42px}.toast span{flex:1}.toast button{border:0;background:none;color:#ffc451;font-weight:700;min-height:40px;padding:0 6px}
+.menu{padding:14px;display:grid;gap:10px}.menu .btn{display:flex;align-items:center;gap:10px;min-height:44px;text-align:right}.menu p{margin:4px 2px;font-size:13px;color:#52667b}
+input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-radius:10px;padding:0 12px;background:#fff;width:100%;color:inherit;margin-top:10px}`;
+  // גודל התצוגה: כל המידות מוכפלות באותו יחס
+  const SIZES = [['0.88', 'קטן מאוד'], ['1', 'קטן'], ['1.15', 'בינוני'], ['1.32', 'גדול']];
+  const sized = () => { const k = +LS.get('size', '1') || 1; return CSS.replace(/(\d+(?:\.\d+)?)px/g, (m, n) => +n <= 3 ? m : Math.round(n * k * 10) / 10 + 'px'); };
+  let styleEl = null;
   let host = null, app = null, fab = null, dlg = null, vp0 = null;
 
   const seg = (list, on, f) => h('div', { class: 'sg' }, list.map(([k, t]) => h('button', { 'aria-pressed': String(k === on), on: () => f(k) }, t)));
@@ -187,9 +191,9 @@ input[type=date]{font:inherit;min-height:48px;border:1px solid #9fb0c3;border-ra
       if (!r.real) { list.push(h('div', { class: 'row' }, h('span', { class: 't' }, r.time), h('span', { style: 'color:#52667b' }, 'חסום'))); return; }
       const w = isT && r.st === '1' && !r.tel ? waitText(r) : null, late = isT && r.st === '0' && !r.tel && n - r.start > 4 && n - r.start <= 180 ? n - r.start : 0;
       list.push(h('div', { class: 'row s' + r.st + (r.tel ? ' tl' : ''), 'data-id': r.id }, h('span', { class: 't' }, r.time),
-        h('button', { class: 'dotb', 'aria-label': r.name + ', ' + word(r) + '. לחיצה: ' + word({ ...r, st: String(next(r)) }), on: () => setStatus(r, next(r)) }, h('span', { class: 'dot' }, r.st === '1' ? ico(I.clock, 20) : r.st === '2' ? ico(I.ok, 18) : r.st === '3' ? ico(I.x, 18) : r.st > 3 ? '⋯' : '')),
+        h('button', { class: 'dotb', 'aria-label': r.name + ', ' + word(r) + '. לחיצה: ' + word({ ...r, st: String(next(r)) }), on: () => setStatus(r, next(r)) }, h('span', { class: 'dot' }, r.st === '1' ? ico(I.clock, 15) : r.st === '2' ? ico(I.ok, 13) : r.st === '3' ? ico(I.x, 13) : r.st > 3 ? '⋯' : '')),
         h('button', { class: 'nm', on: () => { S.sheet = r.id; drawSheet(); } }, ord[r.id] ? h('span', { class: 'ord' }, String(ord[r.id])) : '', h('b', {}, r.name),
-          w != null ? h('span', { class: 'pill ' + (w >= 20 ? 'hot' : 'w') }, w + " דק'") : '', late ? h('span', { class: 'pill tx', style: 'color:#a3231c' }, 'מאחר ' + late + "'") : '', r.tel ? h('span', { class: 'pill tx' }, 'טלפוני') : '')));
+          w != null ? h('span', { class: 'pill ' + (w >= 20 ? 'hot' : 'w') }, w + "'") : '', late ? h('span', { class: 'pill tx', style: 'color:#a3231c' }, 'מאחר ' + late + "'") : '', r.tel ? h('span', { class: 'pill tx' }, 'טל׳') : '')));
     });
     return [out, list];
   }
@@ -198,23 +202,23 @@ input[type=date]{font:inherit;min-height:48px;border:1px solid #9fb0c3;border-ra
     const rs = S.rows.filter(r => r.real && r.st !== '2' && r.st !== '3'), ok = rs.filter(r => r.cf === CF.OK), no = rs.filter(r => r.cf === CF.SENT), none = rs.filter(r => r.cf !== CF.OK && r.cf !== CF.SENT);
     const ns = r => S.ns[r.gov] || 0, sort = l => [...l].sort((a, b) => ns(b) - ns(a) || a.start - b.start), all = [...sort(no), ...sort(none)];
     const on = r => canSend(r) && (S.pick[r.id] ?? !sentN(r)), sel = no.filter(on), allOn = no.length && no.every(on);
-    const body = [h('div', { style: 'padding:12px 14px;background:#fff' }, seg([['today', 'היום'], ['tomorrow', 'מחר'], ['other', 'יום אחר']], S.rdKind, k => { S.rdKind = k; if (k !== 'other') S.rday = k === 'today' ? today() : addDays(today(), 1); S.pick = {}; load(true); render(); }),
+    const body = [h('div', { style: 'padding:7px 10px;background:#fff' }, seg([['today', 'היום'], ['tomorrow', 'מחר'], ['other', 'יום אחר']], S.rdKind, k => { S.rdKind = k; if (k !== 'other') S.rday = k === 'today' ? today() : addDays(today(), 1); S.pick = {}; load(true); render(); }),
       S.rdKind === 'other' ? (() => { const i = h('input', { type: 'date', value: S.rday, 'aria-label': 'תאריך' }); i.addEventListener('change', () => { if (i.value) { S.rday = i.value; S.pick = {}; load(true); } }); return i; })() : '')];
     if (S.loadedDay === S.rday && S.rows.length) {
       body.push(h('div', { class: 'nums' }, [[ok.length, 'אישרו'], [no.length, 'לא אישרו'], [none.length, 'לא נשלחה']].map(([v, t]) => h('div', {}, h('b', {}, String(v)), t))));
       if (all.length) body.push(h('div', { class: 'hd' }, h('span', {}, 'עוד לא אישרו'), no.length ? h('button', { class: 'lnk', on: () => { no.forEach(r => { S.pick[r.id] = !allOn; }); render(); } }, allOn ? 'ניקוי הבחירה' : 'בחירת הכול') : ''),
-        all.map(r => h('button', { class: 'row ck', 'data-id': r.id, disabled: !canSend(r), 'aria-pressed': String(on(r)), on: () => { S.pick[r.id] = !on(r); render(); } }, h('span', { class: 'bx' }, on(r) ? ico(I.ok, 18) : ''), h('span', { class: 't' }, r.time), h('b', {}, r.name), ns(r) ? h('span', { class: 'pill pk' }, ns(r) === 1 ? 'אי-הגעה אחת' : ns(r) + ' אי-הגעות') : '', h('span', { class: 'pill ' + (r.cf !== CF.SENT ? 'pk' : sentN(r) ? 'gr' : 'bl') }, r.cf !== CF.SENT ? 'לא נשלחה' : sentN(r) ? 'נשלחה שוב' : 'נשלחה'))));
+        all.map(r => h('button', { class: 'row ck', 'data-id': r.id, disabled: !canSend(r), 'aria-pressed': String(on(r)), on: () => { S.pick[r.id] = !on(r); render(); } }, h('span', { class: 'bx' }, on(r) ? ico(I.ok, 13) : ''), h('span', { class: 't' }, r.time), h('b', {}, r.name), ns(r) ? h('span', { class: 'pill pk' }, ns(r) === 1 ? 'אי-הגעה אחת' : ns(r) + ' אי-הגעות') : '', h('span', { class: 'pill ' + (r.cf !== CF.SENT ? 'pk' : sentN(r) ? 'gr' : 'bl') }, r.cf !== CF.SENT ? 'לא נשלחה' : sentN(r) ? 'נשלחה שוב' : 'נשלחה'))));
       else body.push(h('div', { class: 'msg' }, 'כולם אישרו.'));
     }
     return { body, foot: no.length && S.loadedDay === S.rday ? h('div', { class: 'foot' }, h('button', { class: 'btn go', disabled: !sel.length || S.sending, on: () => resend(sel) }, S.sending ? 'שולח…' : sel.length ? 'וואטסאפ חוזר ל-' + sel.length : 'לא נבחרו מטופלים')) : '' };
   }
-  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('p', {}, 'תור חדש, עריכה והודעות עדיין נעשים באתר הרגיל. כפתור "תורגיל" שם מחזיר לכאן.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
+  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('b', {}, 'גודל התצוגה'), seg(SIZES, String(LS.get('size', '1')), k => { LS.set('size', k); styleEl.textContent = sized(); render(); }), h('p', {}, 'תור חדש, עריכה והודעות עדיין נעשים באתר הרגיל. כפתור "תורגיל" שם מחזיר לכאן.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
 
   function render() {
     if (!app || !S.on) return;
     const mainOld = app.querySelector('.main'), y = mainOld ? mainOld.scrollTop : 0, key = S.tab + activeDay(), same = app.dataset.key === key; app.dataset.key = key;
     const d = S.day, rem = S.tab === 'rem' ? remView() : null, ready = S.loadedDay === activeDay();
-    const top = S.tab === 'cal' ? h('div', { class: 'top' }, h('button', { class: 'ib', 'aria-label': 'יום קודם', on: () => go(-1) }, ico(I.right)), h('h1', {}, h('button', { class: 'lnk', style: 'color:#fff;font-size:21px', on: () => { S.day = today(); S.scroll = true; load(true); render(); } }, dayName(d) + (d === today() ? ' · היום' : ''))), h('button', { class: 'ib', 'aria-label': 'יום הבא', on: () => go(1) }, ico(I.left)))
+    const top = S.tab === 'cal' ? h('div', { class: 'top' }, h('button', { class: 'ib', 'aria-label': 'יום קודם', on: () => go(-1) }, ico(I.right)), h('h1', {}, h('button', { class: 'lnk', style: 'color:#fff;font-size:inherit', on: () => { S.day = today(); S.scroll = true; load(true); render(); } }, dayName(d) + (d === today() ? ' · היום' : ''))), h('button', { class: 'ib', 'aria-label': 'יום הבא', on: () => go(1) }, ico(I.left)))
       : h('div', { class: 'top' }, h('h1', {}, S.tab === 'rem' ? 'תזכורות · ' + dayName(S.rday) : 'עוד'));
     let head = '', body;
     if (S.tab === 'more') body = moreView();
@@ -248,7 +252,7 @@ input[type=date]{font:inherit;min-height:48px;border:1px solid #9fb0c3;border-ra
   // ---------- הצגה והסתרה ----------
   function viewport(on) { let m = document.querySelector('meta[name=viewport]'); if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.append(m); } if (vp0 === null) vp0 = m.content; m.content = on ? 'width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover' : vp0; }
   // האתר ממשיך לפעול מתחת, אבל מוסתר ולא יכול להרחיב את המסך
-  function cover(on) { let s = document.getElementById('torgil-cover'); if (on && !s) { s = document.createElement('style'); s.id = 'torgil-cover'; s.textContent = 'html,body{overflow:hidden!important;width:100vw!important;min-width:0!important;max-width:100vw!important;margin:0!important}body>*:not([data-torgil]){visibility:hidden!important;max-width:100vw!important;overflow:hidden!important;min-width:0!important}'; document.head.append(s); } else if (!on && s) s.remove(); }
+  function cover(on) { let s = document.getElementById('torgil-cover'); if (on && !s) { s = document.createElement('style'); s.id = 'torgil-cover'; s.textContent = 'html,body{-moz-text-size-adjust:none!important;text-size-adjust:none!important;overflow:hidden!important;width:100vw!important;min-width:0!important;max-width:100vw!important;margin:0!important}body>*:not([data-torgil]){visibility:hidden!important;max-width:100vw!important;overflow:hidden!important;min-width:0!important}'; document.head.append(s); } else if (!on && s) s.remove(); }
   function show(on) { S.on = on; if (!host) return; app.style.display = on ? '' : 'none'; fab.style.display = on ? 'none' : ''; viewport(on); cover(on); if (on) { load(true); render(); } }
   const allowed = () => !!token() && !/^\/(signin|login|forgot|reset)/i.test(location.pathname);
   let waited = false;
@@ -258,7 +262,7 @@ input[type=date]{font:inherit;min-height:48px;border:1px solid #9fb0c3;border-ra
     if (host) { if (!host.isConnected) document.body.append(host); return; }
     host = document.createElement('div'); host.setAttribute('data-torgil', ''); const sh = host.attachShadow({ mode: 'open' }); app = h('div', { class: 'app' });
     fab = h('button', { style: 'position:fixed;bottom:18px;left:14px;z-index:2147483000;background:#1d4f8c;color:#fff;border:2px solid #fff;border-radius:26px;height:52px;padding:0 20px;font:700 17px Heebo,Roboto,Arial,sans-serif', on: () => show(true) }, 'תורגיל');
-    sh.append(h('style', {}, CSS), app, fab); document.body.append(host); show(S.on); setTimeout(() => { waited = true; learnFromPage(); render(); }, 8000);
+    styleEl = h('style', {}, sized()); sh.append(styleEl, app, fab); document.body.append(host); show(S.on); setTimeout(() => { waited = true; learnFromPage(); render(); }, 8000);
   }
   const start = () => { boot(); setInterval(() => { boot(); if (!cals.length) learnFromPage(); }, 1000); setInterval(() => load(), 15000); setInterval(() => { if (!dlg) render(); }, 30000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.day < today() && Date.now() - S.at > 3600000) S.day = today(); load(true); } }); };
   try { const lim = addDays(today(), -14); Object.keys(localStorage).forEach(k => { const m = k.match(/^torgil-sent-(.+)$/); if (m && m[1] < lim) localStorage.removeItem(k); }); } catch (_) {}
