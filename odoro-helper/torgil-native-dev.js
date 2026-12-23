@@ -14,9 +14,16 @@ window.__tn=(w => {
       for (let i = 0; i < 62 && shown() !== d; i++) { const was = shown(), b = arrow(was < d ? 'Left' : 'Right'); if (!b) return false; b.click(); if (!await until(() => shown() !== was, 3000)) return false; }
       return shown() === d;
     }
+    const put = (i, v) => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    async function setDate(d) {
+      const f = form(); if (!f) return false; if (f.date === he(d)) return true;
+      const i = [...f.root.querySelectorAll('input')].find(x => /^\d\d\/\d\d\/\d{4}$/.test(x.value)); if (!i) return false;
+      i.focus(); put(i, he(d)); i.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(120); i.blur(); await wait(500);
+      const g = form(); return !!g && g.date === he(d);
+    }
     async function setTime(t) {
       const f = form(); if (!f) return false; const i = f.time; i.focus(); i.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
-      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(i, t); i.dispatchEvent(new w.Event('input', { bubbles: true }));
+      put(i, t);
       const o = await until(() => [...D().querySelectorAll('[role=option]')].find(e => tx(e) === t), 1500); if (o) o.click(); await wait(150);
       const g = form(); if (g) g.time.blur(); return !!g && g.time.value === t;
     }
@@ -26,13 +33,17 @@ window.__tn=(w => {
       const b = await until(plus, 4000); if (!b) return 'stuck'; b.click();
       const m = await until(() => byText('יצירת תור חדש'), 2500); if (!m) return 'stuck'; m.click();
       if (!await until(form, 5000)) return 'stuck';
-      if (t) { // אודורו ממלאת "תור פנוי הבא" ברקע ועלולה לדרוס את השעה: שומרים עליה עד 20 שניות, אלא אם המשתמש משנה בעצמו
-        const my = ++guardId, end = Date.now() + 20000; let tries = 0, stop = false; const user = e => { if (e.isTrusted && form() && (e.target === form().time || (e.target.closest && e.target.closest('[role=option],[role=listbox],[role=dialog]')))) stop = true; };
-        for (const n of ['pointerdown', 'keydown']) D().addEventListener(n, user, true);
-        await setTime(t);
-        (async () => { while (Date.now() < end && my === guardId && !stop) { const f = form(); if (!f) break; if (f.time.value !== t && tries++ < 5) await setTime(t); await wait(150); } for (const n of ['pointerdown', 'keydown']) D().removeEventListener(n, user, true); const f = form(); if (f && !stop && my === guardId && f.time.value !== t) warn('השעה ' + t + ' לא נקלטה. יש לבחור שעה ידנית.'); })();
-      }
-      const f = form(); if (f && f.date && f.date !== he(d)) warn('שים לב: התאריך בטופס הוא ' + f.date + '.');
+      // אודורו זוכרת את המועד מהטופס הקודם, או ממלאת "תור פנוי הבא", ועלולה לדרוס באיחור: שומרים על המועד עד 20 שניות, אלא אם המשתמש משנה בעצמו
+      const my = ++guardId, end = Date.now() + 20000; let tries = 0, stop = false;
+      const user = e => { const f = e.isTrusted && form(); if (f && (e.target === f.time || (e.target.tagName === 'INPUT' && e.target.value === f.date) || (e.target.closest && e.target.closest('[role=option],[role=listbox],[role=dialog],[aria-label*="date" i],[aria-label*="תאריך"]')))) stop = true; };
+      for (const n of ['pointerdown', 'keydown']) D().addEventListener(n, user, true);
+      const good = () => { const f = form(); return f && f.date === he(d) && (!t || f.time.value === t); };
+      await wait(250); await setDate(d); if (t) await setTime(t);
+      (async () => {
+        while (Date.now() < end && my === guardId && !stop && form()) { if (!good() && tries++ < 5) { await setDate(d); if (t && !stop) await setTime(t); } await wait(150); }
+        for (const n of ['pointerdown', 'keydown']) D().removeEventListener(n, user, true);
+        if (form() && !stop && my === guardId && !good()) warn('המועד ' + he(d) + (t ? ' ' + t : '') + ' לא נקלט. יש לבחור אותו ידנית.');
+      })();
       return 'ok';
     }
     async function openCard(id, d, edit) {
