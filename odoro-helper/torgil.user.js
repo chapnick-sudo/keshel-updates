@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         תורגיל לטלפון
 // @namespace    https://github.com/chapnick-sudo/keshel-updates
-// @version      0.3.0
+// @version      0.4.0
 // @description  יומן אודורו 360 במסכים שמתאימים לטלפון: יומן, סטטוס, תזכורות וואטסאפ. לשימוש אישי.
 // @match        https://360.odoro.co.il/*
 // @run-at       document-start
@@ -14,7 +14,7 @@
 (() => {
   'use strict';
   if (window.__torgil) return; window.__torgil = 1;
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   if (Math.min(screen.width, screen.height) > 620) return; // טלפון בלבד
 
   const ROOT = 'https://360api.odoro.co.il/api', API = ROOT + '/calendar';
@@ -30,8 +30,9 @@
   // ---------- זיהוי היומן: לפי הבקשות שאודורו עצמה שולחת ----------
   let cals = LS.get('cals', []);
   const learn = u => { u = String(u); if (!/daily-view/i.test(u)) return; const m = u.match(/[?&]calIds=([^&]+)/i); if (!m) return; const ids = decodeURIComponent(m[1]).split(',').filter(x => /^[\w.-]{1,80}$/.test(x)); if (ids.length && ids.join() !== cals.join()) { cals = ids; LS.set('cals', cals); kick(); } };
-  const of = window.fetch; window.fetch = function (i) { try { learn(i && i.url || i); } catch (_) {} return of.apply(this, arguments); };
-  const oo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { try { learn(u); } catch (_) {} return oo.apply(this, arguments); };
+  let sentWatch = null; // בזמן שליחת הודעה: האם הפנייה של אודורו לשרת הצליחה
+  const of = window.fetch; window.fetch = function (i) { try { learn(i && i.url || i); } catch (_) {} const pr = of.apply(this, arguments); try { const m = String((arguments[1] && arguments[1].method) || (i && i.method) || 'GET').toUpperCase(); if (sentWatch && m !== 'GET' && /360api/.test(String(i && i.url || i))) { const f = sentWatch; pr.then(r => f(r.ok), () => f(false)); } } catch (_) {} return pr; };
+  const oo = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u) { try { learn(u); if (sentWatch && !/^(GET|OPTIONS)$/i.test(m) && /360api/.test(String(u))) { const f = sentWatch; this.addEventListener('loadend', () => f(this.status >= 200 && this.status < 300)); } } catch (_) {} return oo.apply(this, arguments); };
   function learnFromPage() { // גיבוי: מתוך התורים שכבר מוצגים באתר
     if (cals.length) return; const s = new Set();
     document.querySelectorAll('.appointment-container').forEach(e => { const k = Object.keys(e).find(k => k.startsWith('__reactFiber')); for (let f = k && e[k], i = 0; f && i < 8; f = f.return, i++) { const a = f.memoizedProps && f.memoizedProps.appointment; if (a && a.calId) { s.add(String(a.calId)); break; } } });
@@ -125,15 +126,16 @@
   }
 
   // ---------- מצב ----------
-  const S = { tab: 'cal', day: today(), rdKind: 'tomorrow', rday: addDays(today(), 1), rows: [], loadedDay: '', err: '', at: 0, pick: {}, ns: {}, sheet: null, on: true, scroll: true };
+  const S = { tab: 'cal', day: today(), rdKind: 'tomorrow', rday: addDays(today(), 1), rows: [], loadedDay: '', err: '', at: 0, pick: {}, ns: {}, sheet: null, tpl: 'late', lateMin: 20, span: 60, text: null, to: {}, on: true, scroll: true };
   const activeDay = () => S.tab === 'rem' ? S.rday : S.day;
   let seq = 0, busy = false;
+  const typing = () => !!(host && host.shadowRoot.activeElement && host.shadowRoot.activeElement.tagName === 'TEXTAREA');
   async function load(force) {
     if (!token() || !cals.length || !S.on || document.visibilityState !== 'visible' || (busy && !force)) return;
     const d = activeDay(), my = ++seq; busy = true; if (S.loadedDay !== d) { S.rows = []; S.err = ''; render(); }
     try { const rs = await getDay(d); if (my !== seq) return; S.rows = rs; S.loadedDay = d; S.err = ''; S.at = Date.now(); if (S.tab === 'rem') stats(); }
     catch (e) { if (my === seq) S.err = e.message; } finally { if (my === seq) busy = false; }
-    if (my === seq) render();
+    if (my === seq && !typing()) render();
   }
   async function stats() { // אי-הגעות ברבעון, רק למי שעוד לא אישר
     const todo = S.rows.filter(r => r.gov && r.cf !== CF.OK && !(r.gov in S.ns)).slice(0, 40); let ch = false;
@@ -177,6 +179,7 @@
     async function closeCard() { const c = card(); if (!c) return true; const b = [...D().querySelectorAll('button')].filter(vis).filter(x => x.compareDocumentPosition(c) & 4).pop(); if (b) b.click(); await until(() => !card(), 1500); await wait(150); return !card(); }
     // חזרה ליומן של אודורו. אחרי ביטול עריכה היא נשארת לפעמים עם מסך ריק ברוחב טלפון, ופתיחה וסגירה של כרטיס מחזירה אותה
     async function home(id) {
+      if (smsBox()) { closeSms(); await until(() => !smsBox(), 1500); await wait(200); }
       const f = form(); if (f) { guardId++; const b = [...f.root.querySelectorAll('button')].find(x => tx(x) === 'ביטול'); if (b) b.click(); await until(() => !form(), 2000); await wait(300); }
       if (card()) await closeCard(); if (await until(plus, 700)) return true;
       if (!id || !await byCard(id)) return false; await wait(300); await closeCard(); return !!await until(plus, 1500);
@@ -207,14 +210,27 @@
       if (edit) { const b = await until(() => byText('עריכת תור'), 3000); if (!b) return 'stuck'; b.click(); if (!await until(form, 5000)) return 'stuck'; }
       return 'ok';
     }
-    return { openNew, openCard, home, closeCard, goDay, shown, form, card, dialog, plus, busy: () => !!(form() || card() || dialog()), stop: () => { guardId++; } };
+    // טופס ההודעה של אודורו: כרטיס התור ← האייקון ליד מספר הטלפון
+    const smsBox = () => [...D().querySelectorAll('textarea')].find(t => vis(t) && !t.readOnly && t.getAttribute('aria-hidden') !== 'true' && (() => { let p = t; for (let i = 0; p && i < 8; i++, p = p.parentElement) if ([...p.querySelectorAll('button')].some(b => tx(b) === 'שליחה')) return true; return false; })());
+    async function openSms(id, d, phone, text) {
+      const dg = s => String(s || '').replace(/\D/g, ''), tail = dg(phone).slice(-7); if (tail.length < 7) return 'nophone';
+      const open = smsBox(); if (open) closeSms();
+      const r = await openCard(id, d, false); if (r !== 'ok') return r;
+      const icon = await until(() => { const p = [...D().querySelectorAll('p')].find(e => vis(e) && !e.closest('.rbc-event') && dg(tx(e)).endsWith(tail)); const k = p && [...p.parentElement.children].find(x => x !== p && x.tagName === 'DIV' && x.querySelector('svg')); return k && k.querySelector('svg'); }, 4000);
+      if (!icon) return 'stuck'; icon.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+      const t = await until(smsBox, 4000); if (!t) return 'stuck';
+      if (text != null) { await wait(200); for (let i = 0; i < 3; i++) { const b = smsBox(); if (!b) return 'stuck'; if (b.value === text) break; Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(b, text); b.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250); } const b = smsBox(); if (!b || b.value !== text) return 'text'; }
+      return 'ok';
+    }
+    function closeSms() { const t = smsBox(); if (!t) return; let p = t; while (p && ![...p.querySelectorAll('button')].some(b => tx(b) === 'שליחה')) p = p.parentElement; const b = p && [...p.querySelectorAll('button')].find(x => tx(x) === 'ביטול'); if (b) b.click(); }
+    return { openSms, smsBox, closeSms, openNew, openCard, home, closeCard, goDay, shown, form, card, dialog, plus, busy: () => !!(form() || card() || dialog() || smsBox()), stop: () => { guardId++; } };
   })(window);
 
   // פותחים את הטופס של אודורו מאחורי המסך שלנו, מציגים אותו כשהוא מוכן, וחוזרים לבד כשהוא נסגר
   let watchT = 0;
   async function openNative(job) {
     if (S.opening) return; S.opening = true; closeSheet(); cover('open'); render(); let r = 'stuck';
-    try { r = job.kind === 'new' ? await native.openNew(job.date, job.time, notice, job.id) : await native.openCard(job.id, job.date, job.kind === 'edit'); } catch (_) {}
+    try { r = job.kind === 'new' ? await native.openNew(job.date, job.time, notice, job.id) : job.kind === 'sms' ? await native.openSms(job.id, job.date, job.phone, null) : await native.openCard(job.id, job.date, job.kind === 'edit'); } catch (_) {}
     S.opening = false;
     if (r !== 'ok') { // ניסיון שני אחרי טעינה מחדש של האתר
       if (!job.again) { try { sessionStorage.setItem('torgil-job', JSON.stringify({ ...job, again: 1 })); } catch (_) {} location.hash = '#view=day'; location.reload(); return; }
@@ -222,6 +238,44 @@
     }
     show(false, true); clearInterval(watchT); let idle = 0;
     watchT = setInterval(() => { if (S.on) { clearInterval(watchT); return; } idle = native.busy() ? 0 : idle + 1; if (idle >= 4) { clearInterval(watchT); show(true); } }, 300);
+  }
+  // ---------- הודעה מהירה: הטופס של אודורו נפתח לכל נמען עם הטקסט מוכן, והמשתמש לוחץ "שליחה" ----------
+  const DR = 'ד"ר צ\'פניק';
+  const TPL = { late: () => 'המרפאה של ' + DR + ' מאחרת היום בכ-' + S.lateMin + ' דקות. תודה על הסבלנות', early: () => 'התפנה זמן מוקדם יותר אצל ' + DR + '. אפשר להגיע עכשיו. תודה', call: () => 'נא ליצור קשר עם המרפאה של ' + DR + '. תודה', free: () => '' };
+  const msgKey = d => 'msg-' + d, msgAt = r => LS.get(msgKey(r.date), {})[r.id] || 0;
+  let smsRun = null;
+  async function sendAll(list, text) {
+    if (smsRun || !list.length || !text.trim()) return; text = text.trim();
+    if (!await ask('להכין הודעה ל' + (list.length === 1 ? list[0].name : '-' + list.length + ' מטופלים') + '?', 'הטופס של אודורו ייפתח לכל אחד עם הטקסט מוכן. לכל נמען יש ללחוץ "שליחה".', 'המשך', 'ביטול')) return;
+    const run = smsRun = { stop: false }; let ok = 0; const no = [];
+    for (let i = 0; i < list.length && !run.stop; i++) {
+      const r = list[i]; S.opening = true; show(true, false, true); cover('open'); render(); let res = 'stuck';
+      try { res = await native.openSms(r.id, r.date, r.phone, text); } catch (_) {}
+      S.opening = false; if (run.stop) break;
+      if (res !== 'ok') { no.push(r.name + (res === 'nophone' ? ' (אין טלפון)' : ' (הטופס לא נפתח)')); continue; }
+      let good = null; sentWatch = v => { if (good !== true) good = v; };
+      show(false, true); notice((list.length > 1 ? (i + 1) + ' מתוך ' + list.length + ' · ' : '') + r.name + '. לחץ "שליחה" כדי לשלוח, או "ביטול" כדי לדלג.');
+      let gone = 0; while (!run.stop && gone < 3) { await new Promise(z => setTimeout(z, 200)); gone = native.smsBox() ? 0 : gone + 1; }
+      for (let k = 0; k < 15 && good === null && !run.stop; k++) await new Promise(z => setTimeout(z, 100));
+      sentWatch = null;
+      if (good) { ok++; const o = LS.get(msgKey(r.date), {}); o[r.id] = Date.now(); LS.set(msgKey(r.date), o); S.to[r.id] = false; } else if (!run.stop) no.push(r.name + (good === false ? ' (השליחה נכשלה)' : ''));
+    }
+    const stopped = run.stop; smsRun = null; S.opening = false; show(true);
+    if (no.length || stopped) ask('נשלחו ' + ok + ' מתוך ' + list.length, (stopped ? 'השליחה נעצרה. ' : '') + (no.length ? 'לא נשלח ל: ' + no.join(', ') : ''), 'סגירה'); else toast(ok === 1 ? 'ההודעה נשלחה' : ok + ' הודעות נשלחו');
+  }
+  const smsParts = t => !t.length ? 0 : t.length <= 70 ? 1 : Math.ceil(t.length / 67);
+  function msgView() {
+    const n = nowMin(), rs = S.loadedDay === S.day && S.day === today() ? S.rows.filter(r => r.real && r.st === '0' && r.start >= n - 15) : [];
+    if (S.text === null) S.text = TPL[S.tpl]();
+    const on = r => !!r.phone && (S.to[r.id] ?? (!r.tel && !msgAt(r) && r.start <= n + S.span)), sel = rs.filter(on);
+    const ta = h('textarea', { rows: 2, 'aria-label': 'תוכן ההודעה', maxlength: 300 }), cnt = h('p', { class: 'cnt' }), go = h('button', { class: 'btn go', on: () => sendAll(sel, S.text) });
+    const upd = () => { const k = smsParts(S.text.trim()); cnt.textContent = S.text.length + ' תווים' + (k > 1 ? ' · יישלח כ-' + k + ' הודעות SMS לכל נמען' : ''); go.disabled = !sel.length || !k; go.textContent = sel.length ? 'הכנת הודעה ל-' + sel.length : 'לא נבחרו מטופלים'; };
+    ta.value = S.text; ta.addEventListener('input', () => { S.text = ta.value; upd(); }); upd();
+    const pick = k => { S.tpl = k; S.text = null; render(); };
+    const body = h('div', { class: 'mv' }, seg([['late', 'מאחר'], ['early', 'להקדים'], ['call', 'לחזור'], ['free', 'חופשי']], S.tpl, pick),
+      S.tpl === 'late' ? h('div', { class: 'ln' }, h('span', {}, 'דקות'), h('div', { style: 'flex:1' }, seg([15, 20, 30, 45, 60].map(m => [m, String(m)]), S.lateMin, m => { S.lateMin = m; S.text = null; render(); }))) : '', ta, cnt,
+      h('div', { class: 'ln' }, h('span', {}, 'למי'), h('div', { style: 'flex:1' }, seg([[60, 'שעה קרובה'], [120, 'שעתיים'], [1440, 'כל היום']], S.span, m => { S.span = m; S.to = {}; render(); }))));
+    return { body: [body, S.day !== today() ? h('div', { class: 'msg' }, 'הודעות נשלחות לתורים של היום.') : S.loadedDay !== S.day ? h('div', { class: 'msg' }, 'טוען…') : rs.length ? rs.map(r => h('button', { class: 'row ck', 'data-id': r.id, disabled: !r.phone, 'aria-pressed': String(on(r)), on: () => { S.to[r.id] = !on(r); render(); } }, h('span', { class: 'bx' }, on(r) ? ico(I.ok, 13) : ''), h('span', { class: 't' }, r.time), h('b', {}, r.name), r.tel ? h('span', { class: 'pill tx' }, 'טל׳') : '', msgAt(r) ? h('span', { class: 'pill gr' }, 'נשלחה ' + hhmm(minOf(msgAt(r)))) : !r.phone ? h('span', { class: 'pill pk' }, 'אין טלפון') : '')) : h('div', { class: 'msg' }, 'אין עוד תורים היום.')], foot: h('div', { class: 'foot' }, go) };
   }
   function resumeJob() { let j = null; try { j = JSON.parse(sessionStorage.getItem('torgil-job')); sessionStorage.removeItem('torgil-job'); } catch (_) {} if (j) { S.day = j.date; openNative(j); } }
   const anyId = () => (S.rows.find(r => r.real) || {}).id;
@@ -248,7 +302,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}butto
 .pill{border-radius:9px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}.w{border:1.5px solid #f0a81c;color:#7a5200;background:#fff}.hot{background:#c93a31;color:#fff}.pk{background:#fdeeee;color:#a3231c}.tx{color:#8a4b00;padding:0}.bl{background:#e3effb;color:#1d4f8c}.gr{background:#dfe6ee;color:#3b4e62}.ord{width:18px;height:18px;border-radius:5px;background:#d5e0ec;font-size:12px;font-weight:700;display:grid;place-items:center;flex:none}
 .now{height:3px;background:#e8590c;margin-top:-2px;position:relative}
 .gapr{padding:2px 10px;font-size:12px;color:#52667b;background:#e6edf4;text-align:center}
-.tabs{background:#fff;border-top:1px solid #d5dee9;display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}.tabs button{border:0;background:none;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;color:#52667b}.tabs .on{color:#1d4f8c;font-weight:700}
+.tabs{background:#fff;border-top:1px solid #d5dee9;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}.tabs button{border:0;background:none;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;color:#52667b}.tabs .on{color:#1d4f8c;font-weight:700}
 .sg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid #9fb0c3;border-radius:10px;overflow:hidden}.sg button{min-height:38px;border:0;background:#fff;font-weight:700;font-size:13.5px;padding:0}.sg [aria-pressed=true]{background:#1d4f8c;color:#fff}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;text-align:center;padding:2px 0 6px;border-bottom:1px solid #d5dee9;font-size:12.5px;color:#52667b}.nums b{display:block;font-size:19px;line-height:23px;font-weight:800;color:#1b2a3a}
 .hd{display:flex;align-items:center;padding:0 10px;font-weight:700;font-size:13.5px;min-height:38px}.hd span{flex:1}.lnk{border:0;background:none;color:#1d4f8c;font-weight:700;min-height:38px;padding:0 4px}
@@ -256,6 +310,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}butto
 .foot{padding:7px 10px;background:#eef3f8;display:grid}.msg{padding:28px 22px;text-align:center;color:#3b4e62}.msg .btn{margin-top:14px}
 .err{background:#fdeeee;color:#8f1f19;padding:6px 10px;font-size:12.5px;font-weight:700}
 .back{position:absolute;inset:0;background:rgba(15,30,48,.45);display:flex;flex-direction:column;justify-content:flex-end}.sheet{background:#eef3f8;border-radius:16px 16px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;max-height:88%;overflow:auto}.sheet h2{margin:0;font-size:18px;line-height:24px}.sheet p{margin:0;font-size:13.5px;color:#3b4e62}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sel{user-select:all;-webkit-user-select:all}
+.mv{background:#fff;padding:8px 10px 6px;display:flex;flex-direction:column;gap:7px;border-bottom:1px solid #d5dee9}.mv textarea{font:inherit;font-size:14px;border:1px solid #9fb0c3;border-radius:8px;padding:7px 9px;width:100%;resize:none;color:inherit;background:#fff}.mv textarea:focus{outline:2px solid #1d4f8c}.cnt{margin:-3px 2px 0;font-size:12px;color:#52667b}.ln{display:flex;align-items:center;gap:8px}.ln>span{width:32px;font-size:13px;color:#3b4e62}.ln .sg button{min-height:34px;font-size:13px}
 .free{background:#eaf3fc;padding:3px 8px;gap:8px}.fl{width:28px;font-size:12px;color:#1f5f96;font-weight:700;flex:none}.chips{display:flex;flex-wrap:wrap;gap:5px;flex:1}.chip{border:1px solid #9cc3e6;background:#fff;color:#1f5f96;border-radius:7px;min-height:32px;min-width:52px;padding:0 6px;font-size:13px;font-weight:700}
 .plus{position:absolute;left:14px;bottom:calc(60px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:0;background:#1d4f8c;color:#fff;display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.3)}.main{padding-bottom:0}.main::after{content:"";display:block;height:62px}
 .toast{position:absolute;inset-inline:12px;bottom:calc(54px + env(safe-area-inset-bottom));background:#1b2a3a;color:#fff;border-radius:10px;padding:6px 14px;display:flex;align-items:center;gap:10px;min-height:42px}.toast span{flex:1}.toast button{border:0;background:none;color:#ffc451;font-weight:700;min-height:40px;padding:0 6px}
@@ -310,24 +365,25 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     }
     return { body, foot: no.length && S.loadedDay === S.rday ? h('div', { class: 'foot' }, h('button', { class: 'btn go', disabled: !sel.length || S.sending, on: () => resend(sel) }, S.sending ? 'שולח…' : sel.length ? 'וואטסאפ חוזר ל-' + sel.length : 'לא נבחרו מטופלים')) : '' };
   }
-  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('b', {}, 'גודל התצוגה'), seg(SIZES, String(LS.get('size', '1')), k => { LS.set('size', k); styleEl.textContent = sized(); render(); }), h('p', {}, 'תור חדש ועריכה נפתחים בטופס של אודורו, וחוזרים לכאן כשהוא נסגר. הודעות עדיין נשלחות מהמחשב.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
+  const moreView = () => h('div', { class: 'menu' }, h('button', { class: 'btn', on: () => show(false) }, ico(I.out), 'מעבר לאתר הרגיל של אודורו'), h('button', { class: 'btn', on: () => { S.tab = 'cal'; load(true); render(); } }, ico(I.re), 'רענון היומן'), h('b', {}, 'גודל התצוגה'), seg(SIZES, String(LS.get('size', '1')), k => { LS.set('size', k); styleEl.textContent = sized(); render(); }), h('p', {}, 'תור חדש ועריכה נפתחים בטופס של אודורו, וחוזרים לכאן כשהוא נסגר. גם הודעות SMS נשלחות דרך אודורו, ונרשמות שם.'), h('p', {}, 'גרסת ניסיון ' + VERSION));
 
   function render() {
     if (!app || !S.on) return;
     const mainOld = app.querySelector('.main'), y = mainOld ? mainOld.scrollTop : 0, key = S.tab + activeDay(), same = app.dataset.key === key; app.dataset.key = key;
-    const d = S.day, rem = S.tab === 'rem' ? remView() : null, ready = S.loadedDay === activeDay();
+    const d = S.day, rem = S.tab === 'rem' ? remView() : S.tab === 'msg' ? msgView() : null, ready = S.loadedDay === activeDay();
     const top = S.tab === 'cal' ? h('div', { class: 'top' }, h('button', { class: 'ib', 'aria-label': 'יום קודם', on: () => go(-1) }, ico(I.right)), h('h1', {}, h('button', { class: 'lnk', style: 'color:#fff;font-size:inherit', on: () => { S.day = today(); S.scroll = true; load(true); render(); } }, dayName(d) + (d === today() ? ' · היום' : ''))), h('button', { class: 'ib', 'aria-label': 'יום הבא', on: () => go(1) }, ico(I.left)))
-      : h('div', { class: 'top' }, h('h1', {}, S.tab === 'rem' ? 'תזכורות · ' + dayName(S.rday) : 'עוד'));
+      : h('div', { class: 'top' }, h('h1', {}, S.tab === 'rem' ? 'תזכורות · ' + dayName(S.rday) : S.tab === 'msg' ? 'הודעה מהירה · SMS' : 'עוד'));
     let head = '', body;
     if (S.tab === 'more') body = moreView();
+    else if (S.tab === 'msg' && cals.length && !(S.err && !ready)) body = rem.body;
     else if (!cals.length) body = h('div', { class: 'msg' }, waited ? 'לא זיהיתי את היומן. פתח פעם אחת את היומן באתר הרגיל, ואז חזור לכאן.' : 'מזהה את היומן…', waited ? h('div', {}, h('button', { class: 'btn', on: () => show(false) }, 'לאתר הרגיל')) : '');
     else if (!ready && S.err) body = h('div', { class: 'msg' }, S.err, h('div', {}, h('button', { class: 'btn', on: () => load(true) }, 'לנסות שוב'), ' ', h('button', { class: 'btn', on: () => show(false) }, 'לאתר הרגיל')));
     else if (S.tab === 'cal') { if (!ready) body = h('div', { class: 'msg' }, 'טוען…'); else if (!S.rows.length && !(S.rows.free || []).length) body = h('div', { class: 'msg' }, 'אין תורים ביום הזה.'); else [head, body] = calView(); }
     else body = [rem.body, ready ? (S.rows.length ? '' : h('div', { class: 'msg' }, 'אין תורים ביום הזה.')) : h('div', { class: 'msg' }, 'טוען…')];
     const stale = ready && S.err && S.tab !== 'more' ? h('div', { class: 'err', role: 'status' }, S.err + ' מוצג מצב מ-' + hhmm(minOf(S.at)) + '.') : '';
     const main = h('div', { class: 'main' }, body);
-    const tab = (k, t, i) => h('button', { class: S.tab === k ? 'on' : '', 'aria-current': S.tab === k ? 'page' : null, on: () => { if (S.tab === k) return; S.tab = k; S.scroll = k === 'cal'; if (k !== 'more') load(true); render(); } }, ico(i), t);
-    app.replaceChildren(...[top, stale, head, main, rem ? rem.foot : '', h('div', { class: 'tabs' }, tab('cal', 'יומן', I.cal), tab('rem', 'תזכורות', I.bell), tab('more', 'עוד', I.more))].flat(9).filter(Boolean));
+    const tab = (k, t, i) => h('button', { class: S.tab === k ? 'on' : '', 'aria-current': S.tab === k ? 'page' : null, on: () => { if (S.tab === k) return; S.tab = k; S.scroll = k === 'cal'; if (k === 'msg') S.day = today(); if (k !== 'more') load(true); render(); } }, ico(i), t);
+    app.replaceChildren(...[top, stale, head, main, rem ? rem.foot : '', h('div', { class: 'tabs' }, tab('cal', 'יומן', I.cal), tab('msg', 'הודעה', 'M4 5h16v11H11l-5 4v-4H4z'), tab('rem', 'תזכורות', I.bell), tab('more', 'עוד', I.more))].flat(9).filter(Boolean));
     if (same) main.scrollTop = y;
     if (S.tab === 'cal' && ready && S.scroll && S.rows.length) { S.scroll = false; const x = main.querySelector('.now'); if (x) main.scrollTop = Math.max(0, x.offsetTop - main.offsetTop - main.clientHeight / 2); }
     if (S.tab === 'cal' && ready && S.day >= today() && !S.opening) app.append(h('button', { class: 'plus', 'aria-label': 'תור חדש', on: () => openNative({ kind: 'new', date: S.day, time: null, id: anyId() }) }, ico('M12 5v14M5 12h14', 26)));
@@ -342,7 +398,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     const e = h('div', { class: 'back', on: ev => { if (ev.target === e) closeSheet(); } }, h('div', { class: 'sheet', role: 'dialog', 'aria-label': r.name }, h('h2', {}, r.name), h('p', {}, r.time + ' · ' + dayName(r.date) + ' · ' + (r.tel ? 'טלפוני' : 'פיזי')),
       h('p', {}, r.gov ? ['ת"ז ', h('span', { class: 'sel', dir: 'ltr' }, r.gov)] : 'ללא ת"ז', r.phone ? [' · ', h('span', { class: 'sel', dir: 'ltr' }, r.phone)] : ''), r.note ? h('p', {}, 'הערה: ' + r.note) : '',
       seg(st, r.st, k => setStatus(r, k)), h('p', {}, 'תזכורת: ' + (r.cf === CF.OK ? 'המטופל אישר' : r.cf === CF.SENT ? 'נשלחה, עוד לא אישר' : 'לא נשלחה') + (sentN(r) ? ' · נשלחה שוב מהטלפון' : '')),
-      h('div', { class: 'two' }, h('button', { class: 'btn', disabled: !canSend(r) || S.sending, on: () => resend([r]) }, 'תזכורת חוזרת'), h('button', { class: 'btn go', on: () => openNative({ kind: 'edit', id: r.id, date: r.date }) }, 'עריכת תור')), h('button', { class: 'btn', on: () => openNative({ kind: 'card', id: r.id, date: r.date }) }, 'כרטיס מלא: ביטול תור, היסטוריה, פרטי מטופל'), h('button', { class: 'btn', on: closeSheet }, 'סגירה')));
+      h('div', { class: 'two' }, h('button', { class: 'btn', disabled: !canSend(r) || S.sending, on: () => resend([r]) }, 'תזכורת חוזרת'), h('button', { class: 'btn go', on: () => openNative({ kind: 'edit', id: r.id, date: r.date }) }, 'עריכת תור')), h('button', { class: 'btn', on: () => openNative({ kind: 'card', id: r.id, date: r.date }) }, 'כרטיס מלא: ביטול תור, היסטוריה, פרטי מטופל'), r.phone ? h('button', { class: 'btn', on: () => openNative({ kind: 'sms', id: r.id, date: r.date, phone: r.phone }) }, 'שליחת SMS') : '', h('button', { class: 'btn', on: closeSheet }, 'סגירה')));
     old ? old.replaceWith(e) : app.append(e);
   }
   let toastEl = null, toastT = 0;
@@ -356,7 +412,7 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
   function cover(on) { let s = document.getElementById('torgil-cover'); if (!on) { if (s) s.remove(); return; } if (!s) { s = document.createElement('style'); s.id = 'torgil-cover'; document.head.append(s); } s.textContent = COVER + (on === 'open' ? '' : 'body>*:not([data-torgil]){visibility:hidden!important}'); }
   let noteEl = null; // הודעה מעל הטופס של אודורו
   function notice(t) { if (noteEl) noteEl.remove(); if (!host) return; noteEl = h('button', { style: 'position:fixed;top:60px;right:10px;left:10px;z-index:2147483000;background:#8a4b00;color:#fff;border:0;border-radius:10px;padding:12px;font:700 15px Heebo,Roboto,Arial,sans-serif;direction:rtl', on: () => { noteEl.remove(); noteEl = null; } }, t); host.shadowRoot.append(noteEl); }
-  function show(on, form) { S.on = on; if (!host) return; fab.textContent = form ? 'ליומן' : 'תורגיל'; if (on && noteEl) { noteEl.remove(); noteEl = null; } app.style.display = on ? '' : 'none'; fab.style.display = on ? 'none' : ''; viewport(on); cover(on); if (on) { load(true); render(); } }
+  function show(on, form, quiet) { S.on = on; if (!host) return; fab.textContent = form ? 'ליומן' : 'תורגיל'; if (on && noteEl) { noteEl.remove(); noteEl = null; } app.style.display = on ? '' : 'none'; fab.style.display = on ? 'none' : ''; viewport(on); cover(on); if (on) { if (!quiet) load(true); render(); } }
   const allowed = () => !!token() && !/^\/(signin|login|forgot|reset)/i.test(location.pathname);
   let waited = false;
   function boot() {
@@ -364,10 +420,10 @@ input[type=date]{font:inherit;min-height:40px;border:1px solid #9fb0c3;border-ra
     if (!allowed()) { if (host) { host.remove(); host = app = fab = null; dlg = toastEl = null; S.sheet = null; S.rows = []; S.loadedDay = ''; cover(false); viewport(false); } return; }
     if (host) { if (!host.isConnected) document.body.append(host); return; }
     host = document.createElement('div'); host.setAttribute('data-torgil', ''); const sh = host.attachShadow({ mode: 'open' }); app = h('div', { class: 'app' });
-    fab = h('button', { style: 'position:fixed;top:8px;left:196px;z-index:2147483000;background:#1d4f8c;color:#fff;border:2px solid #fff;border-radius:20px;height:40px;padding:0 13px;font:700 14px Heebo,Roboto,Arial,sans-serif', on: () => { native.stop(); show(true); } }, 'תורגיל');
+    fab = h('button', { style: 'position:fixed;top:8px;left:196px;z-index:2147483000;background:#1d4f8c;color:#fff;border:2px solid #fff;border-radius:20px;height:40px;padding:0 13px;font:700 14px Heebo,Roboto,Arial,sans-serif', on: () => { native.stop(); if (smsRun) { smsRun.stop = true; native.closeSms(); } else show(true); } }, 'תורגיל');
     styleEl = h('style', {}, sized()); sh.append(styleEl, app, fab); document.body.append(host); show(S.on); if (sessionStorage.getItem('torgil-job')) setTimeout(resumeJob, 1500); setTimeout(() => { waited = true; learnFromPage(); render(); }, 8000);
   }
-  const start = () => { boot(); setInterval(() => { boot(); if (!cals.length) learnFromPage(); }, 1000); setInterval(() => load(), 15000); setInterval(() => { if (!dlg) render(); }, 30000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.day < today() && Date.now() - S.at > 3600000) S.day = today(); load(true); } }); };
-  try { const lim = addDays(today(), -14); Object.keys(localStorage).forEach(k => { const m = k.match(/^torgil-sent-(.+)$/); if (m && m[1] < lim) localStorage.removeItem(k); }); } catch (_) {}
+  const start = () => { boot(); setInterval(() => { boot(); if (!cals.length) learnFromPage(); }, 1000); setInterval(() => load(), 15000); setInterval(() => { if (!dlg && !typing()) render(); }, 30000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (S.day < today() && Date.now() - S.at > 3600000) S.day = today(); load(true); } }); };
+  try { const lim = addDays(today(), -14); Object.keys(localStorage).forEach(k => { const m = k.match(/^torgil-(?:sent|msg)-(.+)$/); if (m && m[1] < lim) localStorage.removeItem(k); }); } catch (_) {}
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
 })();
